@@ -5,10 +5,10 @@ import path from 'path';
 import fs from 'fs';
 import { env } from './env';
 import { authRouter, requireAuth } from './auth';
-import { workoutRouter } from './routes/workout';
-import { leanlingoRouter } from './routes/leanlingo';
 import { analyticsPublicRouter, analyticsPrivateRouter } from './routes/analytics';
+import { readerRouter } from './routes/reader';
 import { startFlusher } from './analytics/buffer';
+import { startReaderPoller } from './reader/poller';
 import { injectOgTags } from './og';
 
 const app = express();
@@ -31,15 +31,25 @@ app.use(express.json({ limit: '256kb' }));
 app.use(cookieParser());
 
 app.use('/api/personal', authRouter);
-app.use('/api/personal/workout', requireAuth, workoutRouter);
-app.use('/api/personal/leanlingo', requireAuth, leanlingoRouter);
 app.use('/api/analytics', analyticsPublicRouter);
 app.use('/api/personal/analytics', requireAuth, analyticsPrivateRouter);
+app.use('/api/personal/reader', requireAuth, readerRouter);
 
 startFlusher();
+startReaderPoller();
 
 const buildDir = path.resolve(__dirname, '..', 'build');
-app.use(express.static(buildDir, { index: false }));
+app.use(
+    express.static(buildDir, {
+        index: false,
+        setHeaders: (res, filePath) => {
+            if (path.basename(filePath) === 'rss.xml') {
+                res.setHeader('Content-Type', 'application/rss+xml; charset=utf-8');
+                res.setHeader('Cache-Control', 'public, max-age=900');
+            }
+        },
+    })
+);
 
 const indexHtml = fs.readFileSync(path.join(buildDir, 'index.html'), 'utf-8');
 const ogInjector = injectOgTags(buildDir);

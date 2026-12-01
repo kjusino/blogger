@@ -18,7 +18,8 @@ const AUTH_URL =
     'https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize';
 const TOKEN_URL =
     'https://login.microsoftonline.com/consumers/oauth2/v2.0/token';
-const SCOPES = 'offline_access Files.ReadWrite User.Read';
+// Mail.Send lets the feed reader email new-post alerts (server/reader/mail.ts).
+const SCOPES = 'offline_access Files.ReadWrite User.Read Mail.Send';
 
 const clientId = process.env.MS_CLIENT_ID;
 const clientSecret = process.env.MS_CLIENT_SECRET;
@@ -90,12 +91,15 @@ const server = http.createServer(async (req, res) => {
         console.log('\n\n=== MS_REFRESH_TOKEN ===\n');
         console.log(refreshToken);
         console.log('\n=========================\n');
-        console.log('Push to Azure with:');
+        // server/integrations/msTokens.ts reads the token FILE before the
+        // MS_REFRESH_TOKEN env var, so the file is what actually gets used.
+        console.log('Local dev: copy the token above, then run');
+        console.log('  pbpaste > data/ms-refresh.txt\n');
         console.log(
-            `  az webapp config appsettings set -n kennethjusino-client -g 'kennethjusino.com' --settings MS_REFRESH_TOKEN='${refreshToken}'`
+            'Azure: the server prefers /home/data/ms-refresh.txt over the MS_REFRESH_TOKEN'
         );
         console.log(
-            'Or paste it into .env.local as `MS_REFRESH_TOKEN=...` for local dev.\n'
+            'app setting, so replace that file (Kudu/SSH) if production needs the new token.\n'
         );
     } catch (e) {
         res.end(`Token exchange failed — see terminal.`);

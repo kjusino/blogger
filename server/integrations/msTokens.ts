@@ -2,7 +2,13 @@ import fs from 'fs';
 import path from 'path';
 import { env } from '../env';
 
-let cachedAccess: { token: string; expiresAt: number } | null = null;
+// Access tokens are cached per scope string. Excel/Graph file work uses
+// DEFAULT_SCOPE; the feed reader's email alerts ask for MAIL_SCOPE separately,
+// so a missing Mail.Send consent can never break the Excel features.
+export const DEFAULT_SCOPE = 'Files.ReadWrite offline_access User.Read';
+export const MAIL_SCOPE = 'Mail.Send offline_access';
+
+const cachedAccess = new Map<string, { token: string; expiresAt: number }>();
 let currentRefresh: string | null = null;
 
 const TOKEN_URL =
@@ -31,9 +37,10 @@ function persistRefresh(token: string): void {
     }
 }
 
-export async function getAccessToken(): Promise<string> {
-    if (cachedAccess && Date.now() < cachedAccess.expiresAt - 60_000) {
-        return cachedAccess.token;
+export async function getAccessToken(scope: string = DEFAULT_SCOPE): Promise<string> {
+    const cached = cachedAccess.get(scope);
+    if (cached && Date.now() < cached.expiresAt - 60_000) {
+        return cached.token;
     }
     if (!env.MS_CLIENT_ID || !env.MS_CLIENT_SECRET) {
         throw new Error(
@@ -47,7 +54,7 @@ export async function getAccessToken(): Promise<string> {
         client_secret: env.MS_CLIENT_SECRET,
         grant_type: 'refresh_token',
         refresh_token: currentRefresh,
-        scope: 'Files.ReadWrite offline_access User.Read',
+        scope,
     });
     const res = await fetch(TOKEN_URL, {
         method: 'POST',
@@ -65,15 +72,16 @@ export async function getAccessToken(): Promise<string> {
         refresh_token?: string;
     };
 
-    cachedAccess = {
+    const fresh = {
         token: json.access_token,
         expiresAt: Date.now() + json.expires_in * 1000,
     };
+    cachedAccess.set(scope, fresh);
     // Microsoft consumer accounts rotate refresh tokens — capture the new one
     // and persist it so the next server start can use it.
     if (json.refresh_token && json.refresh_token !== currentRefresh) {
         currentRefresh = json.refresh_token;
         persistRefresh(json.refresh_token);
     }
-    return cachedAccess.token;
+    return fresh.token;
 }

@@ -81,6 +81,17 @@ function Blog({
                 </figure>
             )}
             {isBlogPost && <RelatedReading route={route} />}
+            {isBlogPost && (
+                <p className="FollowFeed">
+                    <svg className="FollowFeed-icon" viewBox="0 0 16 16" aria-hidden="true">
+                        <circle cx="3" cy="13" r="2" />
+                        <path d="M1 6.5a8.5 8.5 0 0 1 8.5 8.5h-2A6.5 6.5 0 0 0 1 8.5z" />
+                        <path d="M1 1.5A13.5 13.5 0 0 1 14.5 15h-2A11.5 11.5 0 0 0 1 3.5z" />
+                    </svg>
+                    Get new posts in your feed reader:{' '}
+                    <a href="/rss.xml">subscribe via RSS</a>
+                </p>
+            )}
         </div>
     );
 }

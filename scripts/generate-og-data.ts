@@ -1,8 +1,7 @@
 import fs from 'fs';
 import path from 'path';
+import { ARTICLES_DIR, PICS_DIR, extractField, extractFirstPic } from './articleMeta';
 
-const ARTICLES_DIR = path.resolve(__dirname, '..', 'src', 'articles');
-const PICS_DIR = path.join(ARTICLES_DIR, 'pics');
 const BUILD_DIR = path.resolve(__dirname, '..', 'build');
 const OG_DIR = path.join(BUILD_DIR, 'og');
 
@@ -10,28 +9,6 @@ interface OgEntry {
     title: string;
     description: string;
     image: string;
-}
-
-function extractField(source: string, field: string): string | undefined {
-    // Match field: 'value' or field: "value", handling embedded quotes of the other type
-    const doubleQuoted = new RegExp(`${field}:\\s*"([^"]+)"`);
-    const singleQuoted = new RegExp(`${field}:\\s*'([^']+)'`);
-
-    // Also handle multi-line: field:\n        "value"
-    const doubleMulti = new RegExp(`${field}:\\s*\\n\\s*"([^"]+)"`);
-    const singleMulti = new RegExp(`${field}:\\s*\\n\\s*'([^']+)'`);
-
-    for (const re of [doubleQuoted, singleQuoted, doubleMulti, singleMulti]) {
-        const m = source.match(re);
-        if (m) return m[1];
-    }
-
-    return undefined;
-}
-
-function extractFirstPic(source: string): string | undefined {
-    const m = source.match(/pics:\s*\[['"]([^'"]+)['"]/);
-    return m ? m[1] : undefined;
 }
 
 const allDataSource = fs.readFileSync(path.join(ARTICLES_DIR, 'allData.tsx'), 'utf-8');

@@ -3,21 +3,8 @@ import { logout } from './authClient';
 import './personal.css';
 
 const TOOLS = [
-    { to: '/personal/workout', label: 'Workout Tracker' },
-    { to: '/personal/reflex', label: 'Reflex' },
     { to: '/personal/analytics', label: 'Analytics' },
-    { to: '/personal/runway', label: 'Runway' },
-    { to: '/personal/calibrate', label: 'Calibrate' },
-    { to: '/personal/forge', label: 'Forge' },
-    { to: '/personal/ledger', label: 'Ledger' },
-    { to: '/personal/orbit', label: 'Orbit' },
-    { to: '/personal/signal', label: 'Signal' },
-    { to: '/personal/parity', label: 'Parity' },
-    { to: '/personal/ascent', label: 'Ascent' },
-    { to: '/personal/depth', label: 'Depth' },
-    { to: '/personal/cadence', label: 'Cadence' },
-    { to: '/personal/leak', label: 'Leak' },
-    { to: '/personal/nerve', label: 'Nerve' },
+    { to: '/personal/reader', label: 'Reader' },
 ];
 
 export default function PersonalIndex() {

@@ -215,6 +215,31 @@
     max-width: 100%;
 }
 
+/* End-of-post RSS line, below "Keep reading" */
+.FollowFeed {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto',
+        'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans',
+        'Helvetica Neue', sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    margin: 2rem 0 0;
+    font-size: 0.85rem;
+    color: var(--text-dim);
+}
+
+.FollowFeed a {
+    color: var(--accent);
+}
+
+.FollowFeed-icon {
+    width: 0.85rem;
+    height: 0.85rem;
+    fill: #f26522; /* the standard RSS orange */
+    flex-shrink: 0;
+}
+
 /* Related reading — end-of-post "Keep reading" footer */
 .RelatedReading {
     margin-top: 3rem;

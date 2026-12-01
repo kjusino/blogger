@@ -35,6 +35,20 @@ export const env = {
         (process.env.NODE_ENV === 'production'
             ? '/home/data/ms-refresh.txt'
             : path.resolve(__dirname, '..', 'data', 'ms-refresh.txt')),
+    // Personal feed reader state (subscriptions + seen posts). Lives next to
+    // the refresh token so it survives App Service restarts.
+    READER_STATE_FILE:
+        process.env.READER_STATE_FILE ??
+        (process.env.NODE_ENV === 'production'
+            ? '/home/data/reader.json'
+            : path.resolve(__dirname, '..', 'data', 'reader.json')),
+    // Where new-post alerts go: the same hotmail account that sends them.
+    // Set to "off" to turn email alerts off.
+    READER_NOTIFY_TO: process.env.READER_NOTIFY_TO ?? 'kennethjusino@hotmail.com',
+    // Minutes between background feed checks.
+    READER_POLL_MINUTES: Math.max(5, parseInt(process.env.READER_POLL_MINUTES ?? '30', 10) || 30),
+    // Local dev keeps its own reader.json, so it doesn't email unless asked to.
+    READER_EMAIL_IN_DEV: process.env.READER_EMAIL_IN_DEV === '1',
 };
 
 export const isProd = env.NODE_ENV === 'production';

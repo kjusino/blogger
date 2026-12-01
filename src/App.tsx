@@ -7,22 +7,9 @@ import Articles from './components/Articles';
 import Blogs from './components/Blogs';
 import PersonalLayout from './personal/PersonalLayout';
 import PersonalIndex from './personal/Index';
-import Workout from './personal/workout/Workout';
 import Projects from './components/Projects';
-import Reflex from './personal/reflex/Reflex';
 import Analytics from './personal/analytics/Analytics';
-import Runway from './personal/runway/Runway';
-import Calibrate from './personal/calibrate/Calibrate';
-import Forge from './personal/forge/Forge';
-import Ledger from './personal/ledger/Ledger';
-import Orbit from './personal/orbit/Orbit';
-import Signal from './personal/signal/Signal';
-import Parity from './personal/parity/Parity';
-import Ascent from './personal/ascent/Ascent';
-import Depth from './personal/depth/Depth';
-import Cadence from './personal/cadence/Cadence';
-import Leak from './personal/leak/Leak';
-import Nerve from './personal/nerve/Nerve';
+import Reader from './personal/reader/Reader';
 import ScrollToTop from './components/ScrollToTop';
 import { NON_BLOG_ROUTES } from './resources/routes';
 
@@ -59,21 +46,8 @@ function App() {
                     {routes}
                     <Route path="/personal" element={<PersonalLayout />}>
                         <Route index element={<PersonalIndex />} />
-                        <Route path="workout" element={<Workout />} />
-                        <Route path="reflex" element={<Reflex />} />
                         <Route path="analytics" element={<Analytics />} />
-                        <Route path="runway" element={<Runway />} />
-                        <Route path="calibrate" element={<Calibrate />} />
-                        <Route path="forge" element={<Forge />} />
-                        <Route path="ledger" element={<Ledger />} />
-                        <Route path="orbit" element={<Orbit />} />
-                        <Route path="signal" element={<Signal />} />
-                        <Route path="parity" element={<Parity />} />
-                        <Route path="ascent" element={<Ascent />} />
-                        <Route path="depth" element={<Depth />} />
-                        <Route path="cadence" element={<Cadence />} />
-                        <Route path="leak" element={<Leak />} />
-                        <Route path="nerve" element={<Nerve />} />
+                        <Route path="reader" element={<Reader />} />
                     </Route>
                 </Routes>
             </BrowserRouter>
