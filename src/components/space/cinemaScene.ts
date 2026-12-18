@@ -11,7 +11,7 @@
  * sun becomes the nucleus, each planet an electron orbital (a probability
  * cloud at the same distance), each moon an electron that jumps about inside
  * its orbital, and a two-theme post an entangled pair, one electron in each
- * orbital. Double-clicking the nucleus (or zooming hard into it) comes back.
+ * orbital. Clicking the nucleus (or zooming hard into it) comes back.
  *
  * This file owns the model, the camera, the interactions and the HTML layer of
  * labels and hit targets (real focusable elements, positioned from the 3D
@@ -791,19 +791,12 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
     });
     on(sunNode.el, 'mouseenter', () => (sun.hovered = true));
     on(sunNode.el, 'mouseleave', () => (sun.hovered = false));
-    // The sun is the way down to the quantum level; the nucleus, with a
-    // double click (or double tap), is the way back up.
-    let lastNucleusClick = 0;
+    // The sun is the way down to the quantum level; a click (or tap) on the
+    // nucleus is the way back up.
     on(sunNode.el, 'click', (event: MouseEvent) => {
         event.stopPropagation();
         if (diving) skipDive();
-        else if (!quantum) dive(true);
-        else {
-            const now = performance.now();
-            if (now - lastNucleusClick < 420) dive(false);
-            else showHint(RETURN_HINT, 3200);
-            lastNucleusClick = now;
-        }
+        else dive(!quantum);
     });
     on(sunNode.el, 'keydown', (event: KeyboardEvent) => {
         if (isActivate(event)) {
@@ -846,7 +839,7 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
     let diving = false;
     let hintTimer = 0;
     const DIVE_SECONDS = 3.8;
-    const RETURN_HINT = opts.touch ? 'double-tap to return' : 'double-click to return';
+    const RETURN_HINT = opts.touch ? 'tap the nucleus to return' : 'click the nucleus to return';
 
     const showHint = (text: string, ms: number) => {
         hint.textContent = text;
@@ -856,7 +849,7 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
     };
     const describeSun = () => {
         const action = quantum ? 'return to the solar system' : 'dive to the quantum level';
-        sunNode.el.title = opts.touch ? '' : quantum ? 'Double-click to return to the solar system' : 'Dive to the quantum level';
+        sunNode.el.title = opts.touch ? '' : quantum ? 'Click to return to the solar system' : 'Dive to the quantum level';
         sunNode.el.setAttribute('aria-label', `Kenneth: ${action}`);
     };
     describeSun();

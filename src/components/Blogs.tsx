@@ -402,8 +402,8 @@ const Blogs = () => {
                 <h1>All Writing</h1>
                 <p>
                     {touch
-                        ? 'Tap a planet to fly there · Tap a moon to preview, again to read · Tap the sun to dive to the quantum level, double-tap the nucleus to return'
-                        : 'Drag to explore · Scroll to zoom · Click a planet to fly to it · Hover a moon to preview, click to read · Click the sun to dive to the quantum level, double-click the nucleus to return'}
+                        ? 'Tap a planet to fly there · Tap a moon to preview, again to read · Tap the sun to dive to the quantum level, tap the nucleus to return'
+                        : 'Drag to explore · Scroll to zoom · Click a planet to fly to it · Hover a moon to preview, click to read · Click the sun to dive to the quantum level, click the nucleus to return'}
                 </p>
             </div>
 
