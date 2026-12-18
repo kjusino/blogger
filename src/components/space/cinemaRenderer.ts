@@ -59,6 +59,11 @@ export interface RenderFrame {
     lineVertices: number;
     skyOffset: [number, number];
     skyZoom: number;
+    // Two black holes in the far sky: plate x, y, shadow radius, disc tilt;
+    // then their unit directions of travel.
+    holes: Float32Array; // 8 floats
+    holeDirs: Float32Array; // 4 floats
+    swallow: number; // 1 = the holes eat stars, 0 = they only bend light
     sunScreen: [number, number]; // CSS px
     sunScreenRadius: number; // CSS px
 }
@@ -408,6 +413,9 @@ export const createCinemaRenderer = (
         gl.uniform1f(u.uSkyScale, scale);
         gl.uniform1f(u.uSkyZoom, frame.skyZoom);
         gl.uniform1f(u.uAspect, aspect);
+        gl.uniform4fv(u['uHole[0]'], frame.holes);
+        gl.uniform2fv(u['uHoleDir[0]'], frame.holeDirs);
+        gl.uniform1f(u.uSwallow, frame.swallow);
     };
 
     const render = (frame: RenderFrame) => {

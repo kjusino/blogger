@@ -753,7 +753,7 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
     };
     applyTheme();
     planets.forEach((p) => {
-        p.node.tag.style.color = d3.color(hex(p.def.id))?.brighter(0.35).formatHex() ?? '';
+        p.node.tag.style.color = d3.color(hex(p.def.id))?.brighter(0.7).formatHex() ?? '';
     });
 
     // ── Guide lines: orbits, trails, lanes, tethers ────────────────────────
@@ -936,6 +936,36 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
         });
     };
 
+    // Two black holes circle slowly through the far sky, in opposite senses,
+    // on wide ellipses around the system. The paths are sized from the part
+    // of the sky plate this window shows (see setSky in cinemaRenderer.ts), so
+    // the holes stay in view on a phone as well as on a wide screen.
+    const HOLE_PATHS = [
+        { fx: 0.8, fy: 0.66, period: 400, phase: 0.62, size: 0.0105, tilt: -0.12 },
+        { fx: 0.56, fy: 0.84, period: -620, phase: 3.9, size: 0.0056, tilt: 0.3 },
+    ];
+    const holes = new Float32Array(8);
+    const holeDirs = new Float32Array(4);
+    const placeHoles = (t: number) => {
+        const aspect = W / H;
+        const shown = Math.min(0.36, 0.78 / aspect); // half the plate height on screen
+        HOLE_PATHS.forEach((h, i) => {
+            const rx = h.fx * shown * aspect;
+            const ry = h.fy * shown;
+            const w = (2 * Math.PI) / h.period;
+            const a = h.phase + w * t;
+            holes[i * 4] = rx * Math.cos(a);
+            holes[i * 4 + 1] = ry * Math.sin(a);
+            holes[i * 4 + 2] = h.size;
+            holes[i * 4 + 3] = h.tilt;
+            const vx = -rx * Math.sin(a) * w;
+            const vy = ry * Math.cos(a) * w;
+            const l = Math.hypot(vx, vy) || 1;
+            holeDirs[i * 2] = vx / l;
+            holeDirs[i * 2 + 1] = vy / l;
+        });
+    };
+
     const stepCamera = (dt: number) => {
         if (!camTarget) return;
         if (focused) Object.assign(camTarget, planetCam(focused));
@@ -1075,7 +1105,7 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
                     break;
                 }
             }
-            const to = covered ? 0.1 : 1;
+            const to = covered ? 0.75 : 1;
             if (planet.labelFade !== to) {
                 planet.labelFade += (to - planet.labelFade) * ease;
                 if (Math.abs(planet.labelFade - to) < 0.01) planet.labelFade = to;
@@ -1151,6 +1181,7 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
         setCamera(c.x, c.y, k, az, el);
 
         updateBodies(dt);
+        placeHoles(clock);
         buildLines();
         positionCard();
 
@@ -1167,6 +1198,10 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
                 (-c.y * 0.055 * 0.72) / H + (el - Math.asin(tiltS)) * 0.6,
             ],
             skyZoom: k,
+            holes,
+            holeDirs,
+            // With reduced motion the holes stand still and eat nothing.
+            swallow: reduced ? 0 : 1,
             sunScreen: [sun.sx, sun.sy],
             sunScreenRadius: sun.sr,
         });

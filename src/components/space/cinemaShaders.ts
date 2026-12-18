@@ -45,7 +45,7 @@ void main(){
 
 // ── Sky plates ───────────────────────────────────────────────────────────────
 // Painted once into two float textures. Layer 0 is the far sky (galactic band,
-// emission nebulae, a tiny black hole); layer 1 is nearer dust. rgb = light,
+// emission nebulae); layer 1 is nearer dust. rgb = light,
 // a = how much the layer blocks what is behind it.
 export const PLATE_FS = `${HEAD}
 in vec2 vUv;
@@ -103,21 +103,7 @@ void main(){
 
         col += vec3(.0030, .0036, .0062);
 
-        // A distant black hole and its lensed disc, small in the upper right.
-        vec2 g = (p - vec2(.455, .235)) / .0078;
-        float gr = length(g);
-        float hole = smoothstep(1.05, 1.45, gr);
-        float doppler = 1. + .55 * (-g.x / max(gr, .001));
-        float halo = exp(-pow((gr - 1.62) / .20, 2.)) * (.75 + .25 * doppler);
-        float photon = exp(-pow((gr - 1.30) / .05, 2.)) * .6;
-        float discX = smoothstep(5.6, 2.6, abs(g.x));
-        float disc = exp(-pow((g.y + .10) / .13, 2.)) * discX * (1. + .7 * (-g.x / 5.));
-        float glowG = exp(-gr * .55) * .10;
-        vec3 hot = vec3(1., .74, .46);
-        col = col * hole + hot * (halo * .55 + photon + disc * .95 + glowG) * .40;
-        dust *= smoothstep(5., 9., gr);
-        float block = max(dust * .92, 1. - hole);
-        o = vec4(col * (1. - dust * .80), block);
+        o = vec4(col * (1. - dust * .80), dust * .92);
     } else {
         // Nearer, darker dust with faint lit wisps.
         vec3 q = vec3(p * 1.25, 51.);
@@ -139,6 +125,14 @@ uniform float uSkyZoom;
 uniform float uAspect;
 vec2 plateUv(vec2 p){ return p / vec2(2., 1.) + .5; }
 float layerScale(float depth){ return uSkyScale / pow(uSkyZoom, .06 * depth); }
+
+// Black holes drifting through the far sky. xy = position on the plate,
+// z = radius of the shadow (plate units), w = tilt of the accretion disc.
+#define HOLES 2
+uniform vec4 uHole[HOLES];
+uniform vec2 uHoleDir[HOLES]; // unit direction of travel
+uniform float uSwallow;       // 1 = holes eat the stars in their path
+const float EINSTEIN = 2.3;   // Einstein radius, in shadow radii
 `;
 
 // ── Background ───────────────────────────────────────────────────────────────
@@ -152,7 +146,37 @@ ${SKY_MAP}
 out vec4 o;
 void main(){
     vec2 sc = vec2((vUv.x * 2. - 1.) * uAspect, vUv.y * 2. - 1.);
-    vec4 A = texture(uPlateA, plateUv(uSkyOff + sc * layerScale(1.)));
+    // Each black hole bends the light of the far sky around itself (a point
+    // lens: what is seen at angle t comes from t - E^2 / t), hides what is
+    // behind its shadow, and carries a thin, Doppler-beamed accretion disc
+    // whose far side is lensed into an arc over the shadow.
+    float ls = layerScale(1.);
+    vec2 bent = sc;
+    float open = 1.;
+    vec3 fire = vec3(0.);
+    for (int i = 0; i < HOLES; i++) {
+        float u = uHole[i].z / ls;
+        vec2 d = sc - (uHole[i].xy - uSkyOff) / ls;
+        float r2 = dot(d, d);
+        float e = EINSTEIN * u;
+        bent -= d * (e * e) / max(r2, u * u * .6);
+        float ca = cos(uHole[i].w), sa = sin(uHole[i].w);
+        vec2 g = vec2(ca * d.x + sa * d.y, -sa * d.x + ca * d.y) / u;
+        float gr = length(g);
+        if (gr < 9.) {
+            float hole = smoothstep(1.02, 1.32, gr);
+            float doppler = 1. + .6 * (-g.x / max(gr, .001));
+            float halo = exp(-pow((gr - 1.58) / .20, 2.)) * (.7 + .3 * doppler);
+            float photon = exp(-pow((gr - 1.27) / .055, 2.)) * .7;
+            float discX = smoothstep(5.8, 2.4, abs(g.x));
+            float disc = exp(-pow((g.y + .10) / .12, 2.)) * discX * (1. + .75 * (-g.x / 5.));
+            float glowG = exp(-gr * .6) * .10;
+            open *= hole;
+            fire = fire * hole + vec3(1., .72, .44) * (halo * .55 + photon + disc + glowG) * .46;
+        }
+    }
+    vec4 A = texture(uPlateA, plateUv(uSkyOff + bent * ls));
+    A.rgb = A.rgb * open + fire;
     vec4 B = texture(uPlateB, plateUv(uSkyOff * 1.9 + sc * layerScale(1.9)));
     float ds = length(sc - uSun) / max(uSunSize, 1e-4);
 
@@ -171,25 +195,79 @@ uniform sampler2D uPlateA;
 uniform float uDpr;
 ${SKY_MAP}
 out vec3 vCol;
+out vec3 vShape; // xy = direction the star is drawn out along, z = how much
 void main(){
     float depth = aStar.z;
     vec2 p = aStar.xy;
     vec2 sc = (p - uSkyOff * depth) / layerScale(depth);
-    gl_Position = vec4(sc.x / uAspect, sc.y, 0., 1.);
-    float block = textureLod(uPlateA, plateUv(uSkyOff + (p - uSkyOff * depth) * layerScale(1.) / layerScale(depth)), 0.).a;
+    float ls = layerScale(1.);
+    float block = textureLod(uPlateA, plateUv(uSkyOff + sc * ls), 0.).a;
     float flux = aLight.w * (1. - .9 * block);
+    float rnd = fract(aLight.w * 91.7 + aStar.x * 13.3 + aStar.y * 7.1);
+    float seen = 1.;
+    float gain = 1.;
+    vec2 pullDir = vec2(1., 0.);
+    float stretch = 0.;
+    for (int i = 0; i < HOLES; i++) {
+        float u = uHole[i].z / ls;
+        vec2 hc = (uHole[i].xy - uSkyOff) / ls;
+        vec2 rel = sc - hc;
+        float dist = max(length(rel), 1e-5);
+        if (dist > u * 60.) continue;
+        // Lensing: the star's image is pushed out past the Einstein ring and
+        // brightens as it nears it.
+        float e = EINSTEIN * u;
+        float img = .5 * (dist + sqrt(dist * dist + 4. * e * e));
+        vec2 lensed = hc + rel / dist * img;
+        float mag = min(1. / max(1. - pow(e / img, 4.), .12), 5.);
+        // Swallowing: stars in the corridor ahead of the hole spiral in, are
+        // drawn out and flare as they cross the disc, then are gone. The lane
+        // behind the hole stays empty for a while and slowly fills back in.
+        vec2 dir = uHoleDir[i];
+        float ahead = dot(rel, dir);
+        float side = dot(rel, vec2(-dir.y, dir.x));
+        float lane = u * (3.6 + 4. * rnd);
+        // About half the stars in the lane are caught; the rest are only lensed.
+        float caught = (1. - smoothstep(lane * .7, lane, abs(side))) * step(fract(rnd * 7.31), .5) * uSwallow;
+        float q = clamp(1. - ahead / (u * (11. + 6. * rnd)), 0., 1.) * step(0., ahead);
+        float fall = pow(q, 2.4);
+        float ang = 2.6 * fall * sign(side + 1e-6);
+        float cs = cos(ang), sn = sin(ang);
+        vec2 pulled = hc + vec2(cs * rel.x - sn * rel.y, sn * rel.x + cs * rel.y) * (1. - fall);
+        vec2 pos = mix(lensed, pulled, caught * smoothstep(0., .15, q));
+        float wake = ahead > 0. ? 1. - smoothstep(.86, 1., q) : smoothstep(u * 10., u * (34. + 14. * rnd), -ahead);
+        seen *= mix(1., wake, caught);
+        gain *= mix(mag, 1. + 5. * smoothstep(.5, .9, q), caught);
+        float s = caught * smoothstep(.3, .95, q) * 4.;
+        if (s > stretch) {
+            stretch = s;
+            // Drawn out along the inward spiral, not straight at the hole.
+            vec2 inward = normalize(hc - pos + 1e-5);
+            pullDir = normalize(inward + .9 * sign(side + 1e-6) * vec2(-inward.y, inward.x));
+        }
+        // Nothing shows through the shadow itself.
+        seen *= smoothstep(u * 1.0, u * 1.35, length(pos - hc));
+        sc = pos;
+    }
+    gl_Position = vec4(sc.x / uAspect, sc.y, 0., 1.);
     // Faint stars stay small; bright ones spread a little and go HDR.
     float size = 1.25 + 1.5 * smoothstep(.3, 6., flux);
-    gl_PointSize = max(2., size * uDpr * 1.6);
-    vCol = aLight.rgb * min(flux, 9.);
+    gl_PointSize = max(2., size * uDpr * 1.6) * (1. + stretch);
+    vShape = vec3(pullDir, stretch);
+    vCol = aLight.rgb * min(flux * gain, 9.) * seen;
 }`;
 
 export const STAR_FS = `${HEAD}
 in vec3 vCol;
+in vec3 vShape;
 out vec4 o;
 void main(){
-    vec2 d = gl_PointCoord * 2. - 1.;
-    float a = exp(-dot(d, d) * 5.);
+    vec2 d = vec2(gl_PointCoord.x * 2. - 1., 1. - gl_PointCoord.y * 2.);
+    // A star being pulled in is a streak along its fall, not a dot.
+    float k = 1. + vShape.z;
+    float along = dot(d, vShape.xy);
+    float across = dot(d, vec2(-vShape.y, vShape.x)) * k;
+    float a = exp(-(along * along + across * across) * 5.);
     o = vec4(vCol * a, 0.);
 }`;
 

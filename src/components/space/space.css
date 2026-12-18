@@ -353,6 +353,18 @@
     /* Letter-spacing trails the last letter; pull the block back to centre. */
     padding-left: 0.18em;
 }
+/* A planet's name stays legible even when its planet is in shadow or the rest
+   of the system has stepped back. */
+.sg-planet-node .sg-tag {
+    text-shadow:
+        0 0 2px #000,
+        0 0 4px rgba(0, 0, 0, 0.95),
+        0 0 10px rgba(0, 0, 0, 0.9),
+        0 1px 14px rgba(0, 0, 0, 0.8);
+}
+.sg-overlay.is-dimmed .sg-planet-node.sg-dim:not(.is-related) {
+    opacity: 0.6;
+}
 .sg-moon-node .sg-tag {
     font-weight: 500;
     letter-spacing: 0.02em;
