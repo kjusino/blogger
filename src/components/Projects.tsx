@@ -6,9 +6,18 @@ interface Project {
     url: string;
     displayUrl: string;
     image?: string;
+    badge?: string;
 }
 
 const PROJECTS: Project[] = [
+    {
+        name: 'Study with me',
+        description:
+            'What I am learning, as exercises you do instead of read: shapes to predict, gradients to compute, code that runs in your browser, ideas to explain. Spaced repetition brings back what you are about to forget. First subject: deep learning, from tensors to large language models.',
+        url: '/learn',
+        displayUrl: 'kennethjusino.com/learn',
+        badge: 'In development',
+    },
     {
         name: 'LeanLingo',
         description:
@@ -40,8 +49,9 @@ const Projects = () => (
                     key={p.url}
                     className="project-card"
                     href={p.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    // Projects on this site open in place; others in a new tab.
+                    target={p.url.startsWith('/') ? undefined : '_blank'}
+                    rel={p.url.startsWith('/') ? undefined : 'noopener noreferrer'}
                 >
                     {p.image && (
                         <img
@@ -51,6 +61,9 @@ const Projects = () => (
                         />
                     )}
                     <div className="project-card-body">
+                        {p.badge && (
+                            <span className="project-card-badge">{p.badge}</span>
+                        )}
                         <h2 className="project-card-name">{p.name}</h2>
                         <p className="project-card-desc">{p.description}</p>
                         <span className="project-card-url">

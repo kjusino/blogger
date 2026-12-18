@@ -104,3 +104,16 @@
         grid-template-columns: 1fr;
     }
 }
+
+.project-card-badge {
+    align-self: flex-start;
+    margin-bottom: 0.6rem;
+    padding: 0.2rem 0.6rem;
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    color: var(--accent);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
