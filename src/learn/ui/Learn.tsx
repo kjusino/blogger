@@ -298,6 +298,13 @@ export const Session = () => {
     };
     const looking = view !== null ? queue[view] : null;
 
+    // Skip the card in front of you: it moves to the end of the session,
+    // ungraded, and the next card slides in.
+    const skip = () => {
+        setQueue((q) => [...q.slice(0, pos), ...q.slice(pos + 1), q[pos]]);
+        window.scrollTo({ top: 0 });
+    };
+
     const unit = pack.units.find((u) => u.id === unitId);
 
     return (
@@ -339,9 +346,10 @@ export const Session = () => {
                 <>
                     <SessionNav
                         index={view ?? pos}
-                        total={pos + 1}
+                        total={view !== null ? pos + 1 : pos < queue.length - 1 ? pos + 2 : pos + 1}
                         onPrev={() => go((view ?? pos) - 1)}
-                        onNext={() => go((view ?? pos) + 1)}
+                        onNext={() => (view !== null ? go(view + 1) : skip())}
+                        nextLabel={view !== null ? undefined : 'Skip ›'}
                         backLabel={view !== null ? 'Back to current' : undefined}
                         onBack={() => go(null)}
                     />
@@ -394,6 +402,7 @@ const SessionNav = ({
     onNext,
     backLabel,
     onBack,
+    nextLabel,
 }: {
     index: number;
     total: number;
@@ -401,6 +410,7 @@ const SessionNav = ({
     onNext: () => void;
     backLabel?: string;
     onBack?: () => void;
+    nextLabel?: string;
 }) => (
     <div className="lr-nav">
         <button className="lr-nav-btn" onClick={onPrev} disabled={index <= 0} aria-label="Previous question">
@@ -413,8 +423,8 @@ const SessionNav = ({
         ) : (
             <span />
         )}
-        <button className="lr-nav-btn" onClick={onNext} disabled={index >= total - 1} aria-label="Next question">
-            Next ›
+        <button className="lr-nav-btn" onClick={onNext} disabled={index >= total - 1} aria-label={nextLabel ? 'Skip this question for now' : 'Next question'}>
+            {nextLabel ?? 'Next ›'}
         </button>
     </div>
 );
