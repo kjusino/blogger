@@ -23,10 +23,12 @@ const introData: ArticleProps = {
             an NSF CSGrad4US Fellow.
         </p>,
         <p>
-            I'm eclectic, and my interests sit wherever math, computer science,
-            and physics meet. In research, that means trustworthy AI, formal
-            methods that scale, formalized mathematics, and software that can be
-            proven correct, often with AI-assisted theorem proving in Lean.
+            My research is in proof-based software engineering: using Lean, AI,
+            theoretical computer science, and pure mathematics to build software
+            we can prove is correct. Formal methods is the science of software,
+            and I believe it's what will carry software engineering into its
+            next era, where AI writes more and more of our code and proofs are
+            how we know we can trust it.
         </p>,
         <p>
             Before grad school, I spent seven years building software at{' '}
@@ -61,10 +63,8 @@ const introData: ArticleProps = {
             .
         </p>,
         <p>
-            Outside of research, I'm a first-generation American from
-            Providence, RI, with Dominican and Puerto Rican roots, and I speak
-            English and Spanish. This blog is where I write about math, code,
-            and culture.
+            I'm 100% Caribbean 🇩🇴🇵🇷, I speak English and Spanish, and this blog
+            is where I write about math, science, code, and culture.
         </p>,
         <LatestPosts />,
     ],
