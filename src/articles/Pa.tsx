@@ -4,7 +4,7 @@ const data: ArticleProps = {
     hidden: true,
     title: 'Happy Fathers Day, Papi!',
     abstract: 'The Man, The Myth, The Legend',
-    pics: ['pa.png', 'pa2.png'],
+    pics: ['pa.jpg', 'pa2.jpg'],
     caption: 'The Worlds Greatest Father, middle',
     createdDate: '2025-05-26',
     content: [

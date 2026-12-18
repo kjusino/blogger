@@ -14,6 +14,8 @@ export interface ArticleProps {
     audioSrc?: string;
     videoSrc?: string;
     hidden?: boolean;
+    // 'cv': the page draws its own header (no title/hero image), wider column.
+    layout?: 'cv';
     // Static image for link previews (in pics/). Defaults to pics[0].
     ogImage?: string;
     // A term the post coins or defines, for search engines (JSON-LD DefinedTerm).

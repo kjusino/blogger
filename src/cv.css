@@ -1,0 +1,174 @@
+/* ── CV page (/cv) ─────────────────────────────────────────────────────────────
+   Academic Pages-style layout in the site's own theme: a narrow sidebar with
+   the photo and links, and a plain CV in the main column. */
+
+/* The CV needs more room than the 50% reading column used by posts. */
+@media only screen and (min-width: 801px) {
+    .Article.Article--cv {
+        padding: 0 8%;
+    }
+}
+
+.cv {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 3.5rem;
+    max-width: 1080px;
+    margin: 2.5rem auto 3rem;
+    text-align: left;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto',
+        'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans',
+        'Helvetica Neue', sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--text-body);
+    /* Secondary text on this page. The site-wide gray tokens are too faint
+       for this much small text, especially in light mode. */
+    --cv-meta: #9a9a9a;
+    --cv-sub: #a8a8a8;
+}
+
+[data-theme='light'] .cv {
+    --cv-meta: #555555;
+    --cv-sub: #474747;
+}
+
+/* Sidebar */
+.cv-sidebar {
+    position: sticky;
+    top: 2rem;
+    align-self: start;
+}
+
+.cv-photo {
+    width: 160px;
+    height: 160px;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: 50% 30%;
+    border: 1px solid var(--border);
+    display: block;
+    margin-bottom: 1rem;
+}
+
+.cv-name {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--text-bright);
+    margin: 0 0 0.25rem;
+    line-height: 1.25;
+}
+
+.cv-role {
+    font-size: 0.92rem;
+    color: var(--cv-sub);
+    margin: 0 0 1.25rem;
+    line-height: 1.5;
+}
+
+.cv-links {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 0.92rem;
+}
+
+.cv-links li {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0.55rem;
+    color: var(--cv-sub);
+}
+
+.cv-links svg,
+.cv-links img {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
+
+.cv-links a {
+    color: var(--text);
+    text-decoration: none;
+}
+
+.cv-links a:hover {
+    color: var(--accent);
+}
+
+/* Main column */
+.cv-main section {
+    margin-bottom: 2.25rem;
+}
+
+.cv-main h2 {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--text-bright);
+    margin: 0 0 0.9rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--border);
+    letter-spacing: -0.01em;
+}
+
+.cv-main ul {
+    margin: 0;
+    padding-left: 1.2rem;
+}
+
+.cv-main li {
+    margin-bottom: 0.7rem;
+}
+
+.cv-main li::marker {
+    color: var(--cv-meta);
+}
+
+.cv-main a {
+    color: var(--accent);
+    text-decoration: none;
+}
+
+.cv-main strong {
+    color: var(--text-bright);
+    font-weight: 600;
+}
+
+.cv-sub {
+    display: block;
+    color: var(--cv-sub);
+    font-size: 0.92rem;
+}
+
+.cv-dates {
+    color: var(--cv-meta);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Phones and small tablets: sidebar on top, centered */
+@media only screen and (max-width: 800px) {
+    .cv {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2rem;
+        margin-top: 1.5rem;
+    }
+    .cv-sidebar {
+        position: static;
+        text-align: center;
+    }
+    .cv-photo {
+        margin: 0 auto 1rem;
+        width: 128px;
+        height: 128px;
+    }
+    .cv-links {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.4rem 1.2rem;
+    }
+    .cv-links li {
+        margin-bottom: 0;
+    }
+}

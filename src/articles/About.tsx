@@ -9,6 +9,56 @@ const data: ArticleProps = {
     tags: [Tags.Culture],
     createdDate: '2025-05-26',
     content: [
+        <h2>👋🏽 I'm Kenneth</h2>,
+        <p>
+            I am interested in many topics, and I write short articles here
+            about some of my learnings.
+        </p>,
+        <p>
+            I'm primarily driven by a deep curiosity for the world around me,
+            and my desire to communicate with others. I created this blog to
+            publish some of my personal thoughts and opinions on my own
+            platform.
+        </p>,
+        <p>
+            I've studied mathematics at{' '}
+            <a href="https://www.bu.edu/math/" target="_blank" rel="noreferrer">
+                Boston University
+            </a>
+            , physics with{' '}
+            <a
+                href="https://perimeterinstitute.ca"
+                target="_blank"
+                rel="noreferrer"
+            >
+                The Perimeter Institute
+            </a>
+            , and computer science while working as a Software Engineer at{' '}
+            <a href="https://www.ibm.com/" target="_blank" rel="noreferrer">
+                IBM
+            </a>{' '}
+            and{' '}
+            <a
+                href="https://www.foundationmedicine.com/"
+                target="_blank"
+                rel="noreferrer"
+            >
+                Foundation Medicine
+            </a>
+            , a subsidiary of{' '}
+            <a href="https://www.roche.com/" target="_blank" rel="noreferrer">
+                Roche
+            </a>
+            . Now I'm back in Boston, doing a PhD in Computer Science at{' '}
+            <a
+                href="https://www.khoury.northeastern.edu/"
+                target="_blank"
+                rel="noreferrer"
+            >
+                Northeastern University
+            </a>
+            .
+        </p>,
         <h2> The Beginning </h2>,
         <p>
             I was born in Providence, RI to a Dominican mother and a Puerto

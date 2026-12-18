@@ -6,8 +6,8 @@
     --text: #e8e8e8;
     --text-bright: #f0f0f0;
     --text-body: #c8c8c8;
-    --text-muted: #888888;
-    --text-dim: #666666;
+    --text-muted: #a0a0a0;
+    --text-dim: #8a8a8a;
     --card-bg: #1a1a1a;
     --border: #2a2a2a;
     --border-subtle: #1e1e1e;
@@ -27,20 +27,20 @@
     --nav-bg: #ffffff;
     --text: #1a1a1a;
     --text-bright: #0d0d0d;
-    --text-body: #333333;
-    --text-muted: #666666;
-    --text-dim: #888888;
+    --text-body: #262626;
+    --text-muted: #4d4d4d;
+    --text-dim: #5f5f5f;
     --card-bg: #ffffff;
     --border: #e0e0e0;
     --border-subtle: #d0d0d0;
-    --accent: #1e90ff;
+    --accent: #1565c0;
     --code-bg: #f0f0ed;
     --timeline-spine: #d0d0d0;
     --timeline-dot-active: #1a1a1a;
     --timeline-dot-inactive: #aaaaaa;
     --callout-border: #aaaaaa;
     --link-color: #1a1a1a;
-    --link-hover: #1e90ff;
+    --link-hover: #1565c0;
     --hamburger-bar: #1a1a1a;
 }
 
@@ -187,6 +187,13 @@ body {
     .theme-toggle {
         /* always visible, even on mobile */
         display: flex;
+    }
+
+    /* Keep the toggle beside the menu button on the right, instead of
+       floating in the middle of the bar. */
+    .nav-right {
+        margin-left: auto;
+        margin-right: 0.5rem;
     }
 }
 
