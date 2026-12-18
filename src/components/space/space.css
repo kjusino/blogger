@@ -14,7 +14,7 @@
 
 .sg-stage {
     position: relative;
-    flex: 1;
+    flex: none;
     width: 100%;
     /* Fill exactly what's visible under the nav bar. 100vh on phones also
        counts the area behind the browser's toolbar, which hid the bottom of
