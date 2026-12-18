@@ -8,7 +8,7 @@ const introData: ArticleProps = {
     caption: 'Northeastern Khoury, 2026',
     content: [
         <h2>
-            Hi 👋🏽 <a href="/cv">I'm Kenneth</a>
+            <a href="/cv">Hi 👋🏽 I'm Kenneth</a>
         </h2>,
         <p>
             I'm a Computer Science PhD student at{' '}
