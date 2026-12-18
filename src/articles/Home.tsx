@@ -23,11 +23,10 @@ const introData: ArticleProps = {
             an NSF CSGrad4US Fellow.
         </p>,
         <p>
-            My research is proof-based software engineering: using AI, formal
-            verification, programming language theory, and mathematics to build
-            software we can prove is correct. Most of my proofs these days are
-            written in Lean. I see formal methods as the science of software, so
-            to me this is still software engineering.
+            I'm eclectic, and my interests sit wherever math, computer science,
+            and physics meet. In research, that means trustworthy AI, formal
+            methods that scale, formalized mathematics, and software that can be
+            proven correct, often with AI-assisted theorem proving in Lean.
         </p>,
         <p>
             Before grad school, I spent seven years building software at{' '}
