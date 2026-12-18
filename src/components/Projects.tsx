@@ -6,6 +6,7 @@ interface Project {
     url: string;
     displayUrl: string;
     image?: string;
+    badge?: string;
 }
 
 const PROJECTS: Project[] = [
@@ -15,6 +16,7 @@ const PROJECTS: Project[] = [
             'What I am learning, as exercises you do instead of read: shapes to predict, gradients to compute, code that runs in your browser, ideas to explain. Spaced repetition brings back what you are about to forget. First subject: deep learning, from tensors to large language models.',
         url: '/learn',
         displayUrl: 'kennethjusino.com/learn',
+        badge: 'In development',
     },
     {
         name: 'LeanLingo',
@@ -59,6 +61,9 @@ const Projects = () => (
                         />
                     )}
                     <div className="project-card-body">
+                        {p.badge && (
+                            <span className="project-card-badge">{p.badge}</span>
+                        )}
                         <h2 className="project-card-name">{p.name}</h2>
                         <p className="project-card-desc">{p.description}</p>
                         <span className="project-card-url">
