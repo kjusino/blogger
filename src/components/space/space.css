@@ -353,6 +353,42 @@
     /* Letter-spacing trails the last letter; pull the block back to centre. */
     padding-left: 0.18em;
 }
+/* The second electron of an entangled pair exists only at the quantum level. */
+.sg-twin {
+    display: none;
+}
+.sg-overlay.is-quantum .sg-twin {
+    display: block;
+}
+/* During the dive between the two levels the labels step out of the shot. */
+.sg-overlay .sg-node {
+    transition: opacity 0.45s ease;
+}
+.sg-overlay.is-diving .sg-node {
+    opacity: 0;
+    pointer-events: none;
+}
+/* A quiet pointer under the sun: how to dive, and how to come back. */
+.sg-hint {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    white-space: nowrap;
+    pointer-events: none;
+    font-size: calc(var(--sg-font) - 1px);
+    font-style: italic;
+    letter-spacing: 0.08em;
+    color: rgba(226, 228, 240, 0.62);
+    text-shadow:
+        0 0 3px #000,
+        0 0 8px rgba(0, 0, 0, 0.9);
+    opacity: 0;
+    transition: opacity 1.2s ease;
+}
+.sg-hint.is-on {
+    opacity: 1;
+}
+
 /* A planet's name stays legible even when its planet is in shadow or the rest
    of the system has stepped back. */
 .sg-planet-node .sg-tag {
@@ -570,6 +606,8 @@
     .sg-body,
     .sg-dim,
     .sg-tag,
+    .sg-hint,
+    .sg-overlay .sg-node,
     .sg-card,
     .sg-back {
         transition: none;

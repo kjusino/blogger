@@ -7,6 +7,12 @@
  * shared lane between its two planets. Positions are `start + speed * time`,
  * so the layout is the same on every load.
  *
+ * Clicking the sun dives to the quantum level: the same graph as an atom. The
+ * sun becomes the nucleus, each planet an electron orbital (a probability
+ * cloud at the same distance), each moon an electron that jumps about inside
+ * its orbital, and a two-theme post an entangled pair, one electron in each
+ * orbital. Double-clicking the nucleus (or zooming hard into it) comes back.
+ *
  * This file owns the model, the camera, the interactions and the HTML layer of
  * labels and hit targets (real focusable elements, positioned from the 3D
  * projection every frame). cinemaRenderer.ts draws the picture.
@@ -28,12 +34,10 @@ export interface CinemaOptions {
     planets: PlanetDef[]; // in orbit order, innermost first
     moons: MoonDef[];
     colors: Record<string, string>;
-    isDark: boolean; // the site theme: only the sun's label shows it
     touch: boolean;
     onHover: (moonId: string | null) => void;
     onFocus: (planetId: string | null) => void;
     onNavigate: (route: string) => void;
-    onToggleTheme: () => void;
     onLost: () => void; // the GPU context went away; fall back to 2D
 }
 
@@ -82,10 +86,35 @@ interface Lane {
     dimTo: number;
 }
 
+// Where an electron is, relative to the lobe of its orbital, and when it
+// next jumps. `presence` fades it out and back in around a jump.
+interface Electron {
+    owner: Planet;
+    ox: number;
+    oz: number;
+    nextAt: number;
+    presence: number;
+    leaving: boolean;
+    body: RenderBody;
+}
+
+// The second electron of an entangled pair, in the other theme's orbital.
+interface Twin {
+    e: Electron;
+    x: number;
+    z: number;
+    sx: number;
+    sy: number;
+    sr: number;
+    node: Node;
+}
+
 interface Moon {
     def: MoonDef;
     planet?: Planet;
     lane?: Lane;
+    e: Electron;
+    twin?: Twin;
     level: number;
     phase0: number;
     omega: number;
@@ -173,9 +202,6 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
     host.appendChild(canvas);
     host.appendChild(overlay);
 
-    // The scene is deep space in both site themes. The sun still toggles the
-    // theme for the rest of the site; its label shows which one is on.
-    let isDark = opts.isDark;
     const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     let reduced = reducedQuery.matches;
 
@@ -217,6 +243,11 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
     // ── Model ──────────────────────────────────────────────────────────────
 
     const sunNode = makeNode('sg-sun-node', 'button', 'Kenneth');
+    const hint = document.createElement('span');
+    hint.className = 'sg-hint';
+    hint.setAttribute('aria-hidden', 'true');
+    sunNode.el.appendChild(hint);
+    const nucleusBody = makeBody(6, [1, 1, 1], [1, 1, 1], [0.3, 0.9, 0.3], 0);
     const sunBody = makeBody(0, [1, 1, 1], [1, 1, 1], [0.2, 0.96, 0.18], 0);
     const sun = { sx: 0, sy: 0, sr: 0, hover: 0, hovered: false };
 
@@ -278,8 +309,18 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
         node.el.setAttribute('data-moon', def.id);
         const a = linDark[owners[0].def.id];
         const b = linDark[(owners[1] ?? owners[0]).def.id];
+        const electron = (owner: Planet, n: number): Electron => ({
+            owner,
+            ox: 0,
+            oz: 0,
+            nextAt: 0,
+            presence: 1,
+            leaving: false,
+            body: makeBody(7, linDark[owner.def.id], linDark[owner.def.id], [0, 1, 0], 1.3 + i * 2.7 + n),
+        });
         const moon: Moon = {
             def,
+            e: electron(owners[0], 0),
             level: 0,
             phase0: 0,
             omega: 0,
@@ -312,6 +353,15 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
             }
             moon.lane = lane;
             lane.moons.push(moon);
+            moon.e.owner = pa;
+            moon.e.body.colorA = linDark[pa.def.id];
+            // Its entangled partner: a second hit target, for the pointer only
+            // (the keyboard and screen readers have the first one).
+            const twinNode = makeNode('sg-moon-node sg-twin sg-dim', 'presentation', def.label);
+            twinNode.el.tabIndex = -1;
+            twinNode.el.setAttribute('aria-hidden', 'true');
+            twinNode.el.setAttribute('data-twin', def.id);
+            moon.twin = { e: electron(pb, 1), x: 0, z: 0, sx: 0, sy: 0, sr: 0, node: twinNode };
         }
         moons.push(moon);
     });
@@ -557,6 +607,12 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
             if (event.sourceEvent) {
                 camTarget = null;
                 if (focused) setFocus(null, false);
+                // Zooming hard into the nucleus climbs back out to the cosmos.
+                if (quantum && !diving && transform.k >= 5) {
+                    const c = cameraNow();
+                    const n = pointCam(0, 0);
+                    if (Math.hypot(c.x - n.x, c.y - n.y) * c.k < Math.min(W, H) * 0.3) dive(false);
+                }
             }
         });
     overlaySel.call(zoom).on('dblclick.zoom', null);
@@ -567,7 +623,8 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
         const alone = planetR * (planet.body.type === 3 ? 2.35 : 1.25) + 16;
         const withMoons = (planet.moonBase + Math.max(0, planet.levels - 1) * moonStep + moonR) * tiltS + 44;
         const extent = planet.levels ? withMoons : alone;
-        return clamp((Math.min(W, H) * 0.47) / extent, 1.8, 6);
+        // An orbital's electrons roam wider than moons do: frame it looser.
+        return clamp(((Math.min(W, H) * 0.47) / extent) * (quantum ? 0.62 : 1), 1.6, 6);
     };
     const cameraNow = () => ({
         x: (W / 2 - transform.x) / transform.k,
@@ -578,10 +635,9 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
         overlaySel.call(zoom.transform, d3.zoomIdentity.translate(W / 2 - c.x * c.k, H / 2 - c.y * c.k).scale(c.k));
     };
     // Where a planet is in the 2D camera's coordinates.
-    const planetCam = (planet: Planet) =>
-        rolled
-            ? { x: -(planet.z - z0) * tiltS, y: planet.x }
-            : { x: planet.x, y: (planet.z - z0) * tiltS };
+    const pointCam = (x: number, z: number) =>
+        rolled ? { x: -(z - z0) * tiltS, y: x } : { x, y: (z - z0) * tiltS };
+    const planetCam = (planet: Planet) => pointCam(planet.x, planet.z);
 
     const setFocus = (planet: Planet | null, moveCamera = true) => {
         focused = planet;
@@ -595,6 +651,7 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
     // ── Hover, selection, dimming ──────────────────────────────────────────
 
     let hoveredMoon: Moon | null = null;
+    let hoverAtTwin = false; // the pointer is on the pair's second electron
     let hoveredPlanet: Planet | null = null;
     let cardSize = { w: 260, h: 90 };
 
@@ -629,6 +686,10 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
             m.dimTo = on ? 1 : DIM;
             m.node.el.classList.toggle('is-related', active && on);
             m.node.el.classList.toggle('is-hover', m === hoveredMoon);
+            if (m.twin) {
+                m.twin.node.el.classList.toggle('is-related', active && on);
+                m.twin.node.el.classList.toggle('is-hover', m === hoveredMoon);
+            }
         });
         planets.forEach((p) => {
             const on = !active || relPlanets.has(p);
@@ -641,7 +702,9 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
         });
     };
 
-    const setHoverMoon = (moon: Moon | null) => {
+    const setHoverMoon = (moon: Moon | null, atTwin = false) => {
+        if (moon === hoveredMoon && atTwin === hoverAtTwin) return;
+        hoverAtTwin = !!moon && atTwin;
         if (moon === hoveredMoon) return;
         hoveredMoon = moon;
         refreshHighlight();
@@ -694,6 +757,21 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
                 setHoverMoon(moon);
             } else opts.onNavigate(moon.def.route);
         });
+        // The entangled partner behaves the same; measuring either shows both.
+        if (moon.twin) {
+            const tel = moon.twin.node.el;
+            let twinPreviewed = false;
+            on(tel, 'mouseenter', () => !opts.touch && setHoverMoon(moon, true));
+            on(tel, 'mouseleave', () => !opts.touch && setHoverMoon(null));
+            on(tel, 'pointerdown', () => (twinPreviewed = hoveredMoon === moon && hoverAtTwin));
+            on(tel, 'click', (event: MouseEvent) => {
+                event.stopPropagation();
+                if (opts.touch && !twinPreviewed) {
+                    twinPreviewed = true;
+                    setHoverMoon(moon, true);
+                } else opts.onNavigate(moon.def.route);
+            });
+        }
     });
     planets.forEach((planet) => {
         const el = planet.node.el;
@@ -713,18 +791,33 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
     });
     on(sunNode.el, 'mouseenter', () => (sun.hovered = true));
     on(sunNode.el, 'mouseleave', () => (sun.hovered = false));
+    // The sun is the way down to the quantum level; the nucleus, with a
+    // double click (or double tap), is the way back up.
+    let lastNucleusClick = 0;
     on(sunNode.el, 'click', (event: MouseEvent) => {
         event.stopPropagation();
-        opts.onToggleTheme();
+        if (diving) skipDive();
+        else if (!quantum) dive(true);
+        else {
+            const now = performance.now();
+            if (now - lastNucleusClick < 420) dive(false);
+            else showHint(RETURN_HINT, 3200);
+            lastNucleusClick = now;
+        }
     });
     on(sunNode.el, 'keydown', (event: KeyboardEvent) => {
         if (isActivate(event)) {
             event.preventDefault();
-            opts.onToggleTheme();
+            if (diving) skipDive();
+            else dive(!quantum);
         }
     });
     // A click on empty space clears a preview and flies back out.
     on(overlay, 'click', () => {
+        if (diving) {
+            skipDive();
+            return;
+        }
         setHoverMoon(null);
         if (focused) setFocus(null);
     });
@@ -734,6 +827,8 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
     });
     on(window, 'keydown', (event: KeyboardEvent) => {
         if (event.key === 'Escape') {
+            if (diving) skipDive();
+            else if (quantum && !hoveredMoon && !focused) dive(false);
             setHoverMoon(null);
             if (focused) setFocus(null);
         }
@@ -743,15 +838,168 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
     };
     reducedQuery.addEventListener?.('change', onReducedChange);
 
-    // ── Theme ──────────────────────────────────────────────────────────────
+    // ── The dive between the two levels ────────────────────────────────────
 
-    const applyTheme = () => {
-        sunNode.tag.textContent = `Kenneth ${isDark ? '☀️' : '🌙'}`;
-        const action = `Switch to ${isDark ? 'light' : 'dark'} mode`;
-        sunNode.el.title = action;
-        sunNode.el.setAttribute('aria-label', `Kenneth: ${action.toLowerCase()}`);
+    let quantum = false; // which level is being drawn
+    let diveT = 0; // 0 = cosmos, 1 = quantum
+    let diveTo = 0;
+    let diving = false;
+    let hintTimer = 0;
+    const DIVE_SECONDS = 3.8;
+    const RETURN_HINT = opts.touch ? 'double-tap to return' : 'double-click to return';
+
+    const showHint = (text: string, ms: number) => {
+        hint.textContent = text;
+        hint.classList.add('is-on');
+        window.clearTimeout(hintTimer);
+        hintTimer = window.setTimeout(() => hint.classList.remove('is-on'), ms);
     };
-    applyTheme();
+    const describeSun = () => {
+        const action = quantum ? 'return to the solar system' : 'dive to the quantum level';
+        sunNode.el.title = opts.touch ? '' : quantum ? 'Double-click to return to the solar system' : 'Dive to the quantum level';
+        sunNode.el.setAttribute('aria-label', `Kenneth: ${action}`);
+    };
+    describeSun();
+
+    // Swap the level at the bottom of the dive, behind the white-out.
+    const setQuantum = (on: boolean) => {
+        if (quantum === on) return;
+        quantum = on;
+        setHoverMoon(null);
+        setHoverPlanet(null);
+        if (focused) setFocus(null, false);
+        camTarget = null;
+        camVel.x.v = camVel.y.v = camVel.k.v = 0;
+        applyCamera(overview());
+        overlay.classList.toggle('is-quantum', on);
+        planets.forEach((pl) =>
+            pl.node.el.setAttribute('aria-label', `${pl.def.label}: fly to this ${on ? 'orbital' : 'planet'}`),
+        );
+        describeSun();
+        if (on) seedElectrons();
+    };
+    const endDive = () => {
+        diving = false;
+        overlay.classList.remove('is-diving');
+        if (quantum) showHint(RETURN_HINT, 5200);
+    };
+    const dive = (down: boolean) => {
+        if (diving || quantum === down) return;
+        diving = true;
+        diveTo = down ? 1 : 0;
+        window.clearTimeout(hintTimer);
+        hint.classList.remove('is-on');
+        setHoverMoon(null);
+        setHoverPlanet(null);
+        overlay.classList.add('is-diving');
+        try {
+            window.localStorage.setItem('sg:dove', '1');
+        } catch {
+            // Private mode: the hint simply shows again next time.
+        }
+    };
+    const skipDive = () => {
+        if (!diving) return;
+        diveT = diveTo;
+        setQuantum(diveTo === 1);
+        endDive();
+    };
+    const stepDive = (dt: number) => {
+        if (!diving) return;
+        const step = dt / (reduced ? 0.9 : DIVE_SECONDS);
+        diveT = diveTo > diveT ? Math.min(diveTo, diveT + step) : Math.max(diveTo, diveT - step);
+        setQuantum(diveT > 0.5);
+        if (diveT === diveTo) endDive();
+    };
+
+    // A quiet, one-time pointer to the way down.
+    let seenDive = false;
+    try {
+        seenDive = window.localStorage.getItem('sg:dove') === '1';
+    } catch {
+        seenDive = false;
+    }
+    const firstHint = window.setTimeout(() => {
+        if (!seenDive && !quantum && !diving && !destroyed) showHint(opts.touch ? 'tap the sun' : 'click the sun', 7000);
+    }, 3200);
+
+    // ── Electrons ──────────────────────────────────────────────────────────
+
+    const rand = (() => {
+        let a = 0x9e3779b9;
+        return () => {
+            a = (a + 0x6d2b79f5) >>> 0;
+            let t = a;
+            t = Math.imul(t ^ (t >>> 15), t | 1);
+            t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    })();
+    const electrons: Electron[] = [];
+    moons.forEach((m) => {
+        electrons.push(m.e);
+        if (m.twin) electrons.push(m.twin.e);
+    });
+    // A new spot inside the lobe, clear of the lobe's own name and of the
+    // other electrons there.
+    const jump = (e: Electron) => {
+        const reach = planetR * 1.5 + 26 + moonStep * Math.max(1, e.owner.levels);
+        let bx = 0;
+        let bz = 0;
+        let best = -1;
+        for (let n = 0; n < 14; n++) {
+            const a = rand() * 2 * Math.PI;
+            const r = planetR * 1.25 + rand() * reach;
+            const x = r * Math.cos(a);
+            const z = (r * Math.sin(a)) / Math.max(tiltS, 0.6);
+            let clear = 1e9;
+            for (let i = 0; i < electrons.length; i++) {
+                const o = electrons[i];
+                if (o === e || o.owner !== e.owner) continue;
+                clear = Math.min(clear, Math.hypot(x - o.ox, (z - o.oz) * tiltS));
+            }
+            // Straight below the lobe on screen is where its name is.
+            const below = rolled ? x : z * tiltS;
+            const across = rolled ? z * tiltS : x;
+            if (below > 0 && below < planetR + 40 && Math.abs(across) < e.owner.labelHalfWidth + 26) clear *= 0.2;
+            if (clear > best) {
+                best = clear;
+                bx = x;
+                bz = z;
+            }
+            if (clear > 46) break;
+        }
+        e.ox = bx;
+        e.oz = bz;
+        e.nextAt = simTime + 2.8 + rand() * 3.4;
+    };
+    const seedElectrons = () => {
+        electrons.forEach((e) => {
+            e.ox = 1e4;
+            e.oz = 1e4;
+        });
+        electrons.forEach((e) => {
+            jump(e);
+            e.presence = 1;
+            e.leaving = false;
+        });
+    };
+    const stepElectrons = (dt: number) => {
+        const k = 1 - Math.exp(-dt * 16);
+        electrons.forEach((e) => {
+            if (e.leaving) {
+                e.presence -= e.presence * k + 0.002;
+                if (e.presence < 0.04) {
+                    jump(e);
+                    e.leaving = false;
+                }
+            } else {
+                e.presence += (1 - e.presence) * k;
+                if (!reduced && timeScale > 0.6 && simTime > e.nextAt) e.leaving = true;
+            }
+        });
+    };
+
     planets.forEach((p) => {
         p.node.tag.style.color = d3.color(hex(p.def.id))?.brighter(0.7).formatHex() ?? '';
     });
@@ -850,8 +1098,32 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
         ribbon(segs + 1, c, hw, dash, dashOffset);
     };
 
+    const linkColor: Vec3 = [0.55, 0.68, 1];
     const buildLines = () => {
         lineVerts = 0;
+        if (quantum) {
+            // Only the entanglement links: a faint, shimmering thread between
+            // the two electrons of a pair, bright while either is measured.
+            moons.forEach((moon) => {
+                const twin = moon.twin;
+                if (!twin) return;
+                const lit = hoveredMoon === moon ? 0.9 : 0.2;
+                const n = 24;
+                let along = 0;
+                for (let i = 0; i <= n; i++) {
+                    const t = i / n;
+                    const q = project(moon.x + (twin.x - moon.x) * t, 0, moon.z + (twin.z - moon.z) * t);
+                    if (i > 0) along += Math.hypot(q.x - px[i - 1], q.y - py[i - 1]);
+                    px[i] = q.x;
+                    py[i] = q.y;
+                    pl[i] = along;
+                    const wave = 0.6 + 0.4 * Math.sin(t * 19 - clock * 3.1);
+                    pa[i] = lit * moon.dim * wave * smooth(0, 0.08, t) * smooth(1, 0.92, t);
+                }
+                ribbon(n + 1, linkColor, hoveredMoon === moon ? 0.8 : 0.5, 6, -clock * 9);
+            });
+            return;
+        }
         const mixc = (id: string): Vec3 => linDark[id];
         const base = 0.085;
         const hw = 0.55;
@@ -912,11 +1184,40 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
     let raf = 0;
     let frameDt = 1 / 60;
     let destroyed = false;
+    let orbitalMax = 1;
     let visible = true;
     let intro = reduced ? 1 : 0;
-    const bodies: RenderBody[] = [sunBody, ...planets.map((p) => p.body), ...moons.map((m) => m.body)];
+    const cosmosBodies: RenderBody[] = [sunBody, ...planets.map((p) => p.body), ...moons.map((m) => m.body)];
+    const quantumBodies: RenderBody[] = [nucleusBody, ...electrons.map((e) => e.body)];
+    const orbitals = new Float32Array(24);
+    const orbitalColors = new Float32Array(18);
+
+    // The quantum level: each planet stands for a lobe of its orbital (it
+    // precesses slowly), and the electrons sit where they last jumped to.
+    const placeQuantum = () => {
+        planets.forEach((planet) => {
+            planet.theta = planet.theta0 + planet.omega * 0.12 * simTime;
+            planet.x = planet.radius * Math.cos(planet.theta);
+            planet.z = planet.radius * Math.sin(planet.theta);
+        });
+        moons.forEach((moon, i) => {
+            const j = reduced ? 0 : 1.4;
+            const e = moon.e;
+            moon.x = e.owner.x + e.ox + j * Math.sin(clock * 5.1 + i * 2.3);
+            moon.z = e.owner.z + e.oz + j * Math.cos(clock * 4.3 + i * 1.7);
+            if (moon.twin) {
+                const t = moon.twin.e;
+                moon.twin.x = t.owner.x + t.ox + j * Math.sin(clock * 4.7 + i * 3.1);
+                moon.twin.z = t.owner.z + t.oz + j * Math.cos(clock * 5.6 + i * 0.9);
+            }
+        });
+    };
 
     const place = () => {
+        if (quantum) {
+            placeQuantum();
+            return;
+        }
         planets.forEach((planet) => {
             planet.theta = planet.theta0 + planet.omega * simTime;
             planet.x = planet.radius * Math.cos(planet.theta);
@@ -1000,6 +1301,7 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
         }
     };
 
+    const spot = { x: 0, y: 0, push: 0 };
     // Project every body, then move its label and hit target to match.
     const updateBodies = (dt: number) => {
         const ease = 1 - Math.exp(-dt * 9);
@@ -1016,12 +1318,15 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
         sun.sy = q.y;
         sun.sr = sunR * q.s;
         sun.hover += ((sun.hovered ? 1 : 0) - sun.hover) * ease;
-        sunBody.depth = q.depth;
-        sunBody.pixelRadius = sun.sr * pixelRatio;
-        sunBody.spin = clock * 0.012;
-        sunBody.hover = sun.hover;
+        const core = quantum ? nucleusBody : sunBody;
+        core.radius = sunR;
+        core.depth = q.depth;
+        core.pixelRadius = sun.sr * pixelRatio;
+        core.spin = clock * (quantum ? 0.11 : 0.012);
+        core.hover = sun.hover;
         setNode(sunNode, sun.sx, sun.sy, Math.max(18, sun.sr), 1);
         sunNode.tag.style.transform = `translate(-50%, ${(sun.sr * 1.12 + 9).toFixed(1)}px)`;
+        hint.style.transform = `translate(-50%, ${(sun.sr * 1.12 + 9 + labelBase * 1.9 * ls).toFixed(1)}px)`;
 
         planets.forEach((planet, i) => {
             q = project(planet.x, 0, planet.z);
@@ -1044,48 +1349,74 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
             planet.node.tag.style.transform = `translate(-50%, ${(planet.sr * (b.type === 3 ? 1.25 : 1) + 6).toFixed(1)}px)`;
         });
 
+        // A label sits just outside its body, on the side facing away from
+        // its planet (or the sun), and slides below the planet's own name
+        // where it would cover it. Returns the wanted slide.
+        const labelSpot = (sx: number, sy: number, sr: number, planet: Planet | undefined, w: number) => {
+            const ox = planet ? planet.sx : sun.sx;
+            const oy = planet ? planet.sy : sun.sy;
+            const away = Math.atan2(sy - oy, sx - ox);
+            spot.x = Math.cos(away) * (sr + 6 + w / 2);
+            spot.y = Math.sin(away) * (sr + 5 + labelBase * 0.62 * ls);
+            spot.push = 0;
+            if (planet) {
+                const top = planet.sr + 5;
+                const boxH = labelBase * 1.3 * planet.def.labelLines.length * ls;
+                const cx = sx - planet.sx + spot.x;
+                const cy = sy - planet.sy + spot.y;
+                const halfH = labelBase * 0.65 * ls;
+                const overlapX = Math.abs(cx) < planet.labelHalfWidth * ls + w / 2 + 4;
+                const overlapY = cy + halfH > top - 2 && cy - halfH < top + boxH + 2;
+                if (overlapX && overlapY) spot.push = top + boxH + 3 + halfH - cy;
+            }
+        };
+
         moons.forEach((moon, i) => {
             q = project(moon.x, 0, moon.z);
             moon.sx = q.x;
             moon.sy = q.y;
             moon.dim += (moon.dimTo - moon.dim) * ease;
             moon.hover += ((moon === hoveredMoon ? 1 : 0) - moon.hover) * ease;
-            const b = moon.body;
-            b.radius = moonR * (1 + 0.45 * moon.hover);
+            const b = quantum ? moon.e.body : moon.body;
+            b.radius = quantum ? moonR * 0.62 * (1 + 0.5 * moon.hover) : moonR * (1 + 0.45 * moon.hover);
             moon.sr = b.radius * q.s;
             b.center[0] = moon.x;
             b.center[2] = moon.z;
             b.depth = q.depth;
             b.pixelRadius = moon.sr * pixelRatio;
-            b.spin = i * 2.1 + simTime * 0.04 + clock * 0.01;
+            // For an electron, "spin" carries how present it is mid-jump.
+            b.spin = quantum ? moon.e.presence : i * 2.1 + simTime * 0.04 + clock * 0.01;
             b.dim = moon.dim;
             b.hover = moon.hover;
             setNode(moon.node, q.x, q.y, Math.max(compact ? 16 : 14, moon.sr * 1.5), 3);
-
-            // The label sits just outside the moon, on the side facing away
-            // from its planet (or the sun), and slides below the planet's own
-            // name where it would cover it.
-            const planet = moon.planet;
-            const ox = planet ? planet.sx : sun.sx;
-            const oy = planet ? planet.sy : sun.sy;
-            const away = Math.atan2(moon.sy - oy, moon.sx - ox);
             const w = moon.labelWidth * ls;
-            const lx = Math.cos(away) * (moon.sr + 6 + w / 2);
-            const ly = Math.sin(away) * (moon.sr + 5 + labelBase * 0.62 * ls);
-            let target = 0;
-            if (planet) {
-                const top = planet.sr + 5;
-                const boxH = labelBase * 1.3 * planet.def.labelLines.length * ls;
-                const cx = moon.sx - planet.sx + lx;
-                const cy = moon.sy - planet.sy + ly;
-                const halfH = labelBase * 0.65 * ls;
-                const overlapX = Math.abs(cx) < planet.labelHalfWidth * ls + w / 2 + 4;
-                const overlapY = cy + halfH > top - 2 && cy - halfH < top + boxH + 2;
-                if (overlapX && overlapY) target = top + boxH + 3 + halfH - cy;
+            labelSpot(moon.sx, moon.sy, moon.sr, quantum ? moon.e.owner : moon.planet, w);
+            moon.labelPush += (spot.push - moon.labelPush) * (1 - Math.exp(-frameDt * 8));
+            if (Math.abs(moon.labelPush - spot.push) < 0.05) moon.labelPush = spot.push;
+            moon.node.tag.style.transform = `translate(-50%, -50%) translate(${spot.x.toFixed(1)}px, ${(spot.y + moon.labelPush).toFixed(1)}px)`;
+            if (quantum) moon.node.tag.style.opacity = moon.e.presence > 0.97 ? '' : moon.e.presence.toFixed(2);
+            else if (moon.node.tag.style.opacity) moon.node.tag.style.opacity = '';
+
+            const twin = moon.twin;
+            if (twin && quantum) {
+                q = project(twin.x, 0, twin.z);
+                twin.sx = q.x;
+                twin.sy = q.y;
+                const tb = twin.e.body;
+                tb.radius = b.radius;
+                twin.sr = tb.radius * q.s;
+                tb.center[0] = twin.x;
+                tb.center[2] = twin.z;
+                tb.depth = q.depth;
+                tb.pixelRadius = twin.sr * pixelRatio;
+                tb.spin = twin.e.presence;
+                tb.dim = moon.dim;
+                tb.hover = moon.hover;
+                setNode(twin.node, q.x, q.y, Math.max(compact ? 16 : 14, twin.sr * 1.5), 3);
+                labelSpot(twin.sx, twin.sy, twin.sr, twin.e.owner, w);
+                twin.node.tag.style.transform = `translate(-50%, -50%) translate(${spot.x.toFixed(1)}px, ${(spot.y + spot.push).toFixed(1)}px)`;
+                twin.node.tag.style.opacity = twin.e.presence > 0.97 ? '' : twin.e.presence.toFixed(2);
             }
-            moon.labelPush += (target - moon.labelPush) * (1 - Math.exp(-frameDt * 8));
-            if (Math.abs(moon.labelPush - target) < 0.05) moon.labelPush = target;
-            moon.node.tag.style.transform = `translate(-50%, -50%) translate(${lx.toFixed(1)}px, ${(ly + moon.labelPush).toFixed(1)}px)`;
         });
 
         // A planet's name steps back while a moon passes in front of it.
@@ -1096,10 +1427,10 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
             let covered = false;
             for (let i = 0; i < moons.length; i++) {
                 const m = moons[i];
+                const t = quantum ? m.twin : undefined;
                 if (
-                    Math.abs(m.sx - planet.sx) < half + m.sr &&
-                    m.sy > top - m.sr &&
-                    m.sy < bottom + m.sr
+                    (Math.abs(m.sx - planet.sx) < half + m.sr && m.sy > top - m.sr && m.sy < bottom + m.sr) ||
+                    (t && Math.abs(t.sx - planet.sx) < half + t.sr && t.sy > top - t.sr && t.sy < bottom + t.sr)
                 ) {
                     covered = true;
                     break;
@@ -1116,18 +1447,26 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
 
     const positionCard = () => {
         if (!hoveredMoon || compact) return;
-        const gap = 22 + hoveredMoon.sr;
-        let x = hoveredMoon.sx + gap;
-        if (x + cardSize.w > W - 12) x = hoveredMoon.sx - gap - cardSize.w;
-        const y = clamp(hoveredMoon.sy - cardSize.h / 2, 12, H - cardSize.h - 12);
+        const at = hoverAtTwin && hoveredMoon.twin ? hoveredMoon.twin : hoveredMoon;
+        const gap = 22 + at.sr;
+        let x = at.sx + gap;
+        if (x + cardSize.w > W - 12) x = at.sx - gap - cardSize.w;
+        const y = clamp(at.sy - cardSize.h / 2, 12, H - cardSize.h - 12);
         card.style.transform = `translate(${Math.round(Math.max(12, x))}px, ${Math.round(y)}px)`;
     };
 
-    // Lower the resolution a step when frames keep running long.
+    // Lower the resolution a step when frames keep running long, and try the
+    // higher one again (a couple of times at most) after a long smooth spell.
     let slowFrames = 0;
     let sampled = 0;
+    let smoothSpells = 0;
+    let stepsUp = 0;
     let fpsFrames = 0;
     let fpsTime = 0;
+    const applyQuality = () => {
+        pixelRatio = Math.max(0.6, baseRatio() * qualityScale);
+        renderer.resize(W, H, pixelRatio);
+    };
     const watchSpeed = (rawDt: number) => {
         fpsFrames++;
         fpsTime += rawDt;
@@ -1137,15 +1476,25 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
             fpsFrames = 0;
             fpsTime = 0;
         }
-        if (rawDt > 0.25 || clock < 1.2) return; // tab was away, or still warming up
+        // Skip frames that say nothing about the GPU: the tab was away or is
+        // being throttled, the page is still warming up, or mid-dive.
+        if (rawDt > 0.1 || clock < 1.2 || diving) return;
         sampled++;
         if (rawDt > 1 / 42) slowFrames++;
         if (sampled >= 90) {
             if (slowFrames > 45 && pixelRatio > 0.8) {
                 qualityScale *= 0.8;
-                pixelRatio = Math.max(0.6, baseRatio() * qualityScale);
-                renderer.resize(W, H, pixelRatio);
-            }
+                smoothSpells = 0;
+                applyQuality();
+            } else if (slowFrames < 4 && qualityScale < 1) {
+                smoothSpells++;
+                if (smoothSpells >= 5 && stepsUp < 2) {
+                    stepsUp++;
+                    smoothSpells = 0;
+                    qualityScale = Math.min(1, qualityScale * 1.25);
+                    applyQuality();
+                }
+            } else smoothSpells = 0;
             sampled = 0;
             slowFrames = 0;
         }
@@ -1166,6 +1515,8 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
         simTime += dt * timeScale;
         intro = Math.min(1, intro + dt / 2.6);
 
+        stepDive(dt);
+        if (quantum) stepElectrons(dt);
         place();
         stepCamera(dt);
 
@@ -1173,7 +1524,26 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
         // swings the camera down toward the orbital plane.
         const c = cameraNow();
         const open = 1 - Math.pow(1 - intro, 3);
-        const k = c.k * (0.9 + 0.1 * open);
+        let k = c.k * (0.9 + 0.1 * open);
+        // The dive: push into the sun until it fills the frame and whites
+        // out; the atom then grows out of the centre of that light. Coming
+        // back is the same shot in reverse. `near` is 1 at the changeover.
+        const near = diveT < 0.5 ? diveT * 2 : (1 - diveT) * 2;
+        let flash = 0;
+        let fade = smooth(0, 0.55, intro);
+        if (near > 0) {
+            if (reduced) {
+                fade *= 1 - smooth(0.1, 0.95, near);
+            } else {
+                const centre = pointCam(0, 0);
+                const pull = smooth(0, 0.6, near);
+                c.x += (centre.x - c.x) * pull;
+                c.y += (centre.y - c.y) * pull;
+                const e = near * near * (3 - 2 * near);
+                k *= quantum ? Math.exp(-e * e * 1.9) : Math.exp(e * e * 3.7);
+                flash = 2.6 * Math.pow(near, 6);
+            }
+        }
         const drift = reduced ? 0 : 1;
         const az = drift * (0.05 * Math.sin(clock * 0.07) + 0.02 * Math.sin(clock * 0.031 + 1));
         const el =
@@ -1185,12 +1555,36 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
         buildLines();
         positionCard();
 
+        if (quantum) {
+            const n = Math.min(planets.length, 6);
+            let far = 1;
+            for (let i = 0; i < n; i++) {
+                const pl = planets[i];
+                orbitals[i * 4] = pl.radius;
+                orbitals[i * 4 + 1] = pl.theta;
+                orbitals[i * 4 + 2] = i % 4; // s, p, d, f
+                orbitals[i * 4 + 3] = (0.25 + 0.75 * pl.dim) * (1 + 0.5 * pl.hover);
+                const col = linDark[pl.def.id];
+                orbitalColors[i * 3] = col[0];
+                orbitalColors[i * 3 + 1] = col[1];
+                orbitalColors[i * 3 + 2] = col[2];
+                far = Math.max(far, pl.radius);
+            }
+            orbitalMax = far;
+        }
+
         renderer.render({
             time: clock,
             clock,
-            fade: smooth(0, 0.55, intro),
+            fade,
+            flash,
+            quantum,
+            orbitals,
+            orbitalColors,
+            orbitalCount: Math.min(planets.length, 6),
+            orbitalMax,
             camera: cam,
-            bodies,
+            bodies: quantum ? quantumBodies : cosmosBodies,
             lines,
             lineVertices: lineVerts,
             skyOffset: [
@@ -1254,10 +1648,8 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
     schedule();
 
     return {
-        setDark(dark: boolean) {
-            if (dark === isDark) return;
-            isDark = dark;
-            applyTheme();
+        setDark() {
+            // Space looks the same in both site themes.
         },
         focusPlanet(id: string | null) {
             setFocus(id ? planetById.get(id) ?? null : null);
@@ -1268,6 +1660,8 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
         destroy() {
             destroyed = true;
             cancelAnimationFrame(raf);
+            window.clearTimeout(hintTimer);
+            window.clearTimeout(firstHint);
             ro.disconnect();
             io?.disconnect();
             disposers.forEach((d) => d());

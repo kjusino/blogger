@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useTheme } from '../context/ThemeContext';
 import allData from '../articles/allData';
 import {
     createSolarSystem,
@@ -293,7 +292,6 @@ const Blogs = () => {
     const cardRef = useRef<HTMLDivElement>(null);
     const engineRef = useRef<SolarSystem | null>(null);
 
-    const { isDark, toggleTheme } = useTheme();
     const navigate = useNavigate();
 
     const [hovered, setHovered] = useState<string | null>(null);
@@ -311,9 +309,8 @@ const Blogs = () => {
     );
 
     // Latest values for the engine's callbacks without rebuilding it.
-    const isDarkRef = useRef(isDark);
-    const callbacks = useRef({ toggleTheme, navigate });
-    callbacks.current = { toggleTheme, navigate };
+    const callbacks = useRef({ navigate });
+    callbacks.current = { navigate };
 
     useEffect(() => {
         const stage = stageRef.current;
@@ -325,7 +322,6 @@ const Blogs = () => {
             card,
             planets: PLANETS,
             moons: MOONS,
-            isDark: isDarkRef.current,
             touch,
             onHover: (id: string | null) => {
                 setHovered(id);
@@ -333,7 +329,6 @@ const Blogs = () => {
             },
             onFocus: setFocused,
             onNavigate: (route: string) => callbacks.current.navigate(route),
-            onToggleTheme: () => callbacks.current.toggleTheme(),
         };
 
         let engine: SolarSystem | null = null;
@@ -347,7 +342,6 @@ const Blogs = () => {
                     engine = createCinemaSystem({
                         ...shared,
                         colors: THEME_COLORS,
-                        isDark: isDarkRef.current,
                         host,
                         onLost: () => setCinema(false),
                     });
@@ -364,6 +358,7 @@ const Blogs = () => {
             engine = createSolarSystem({
                 ...shared,
                 colors: { dark: THEME_COLORS, light: THEME_COLORS },
+                isDark: true,
                 alwaysNight: true,
                 canvas,
                 svg,
@@ -378,11 +373,6 @@ const Blogs = () => {
             setFocused(null);
         };
     }, [touch, cinema]);
-
-    useEffect(() => {
-        isDarkRef.current = isDark;
-        engineRef.current?.setDark(isDark);
-    }, [isDark]);
 
     const info = shown ? moonInfo[shown] : undefined;
     const colors = THEME_COLORS;
@@ -412,8 +402,8 @@ const Blogs = () => {
                 <h1>All Writing</h1>
                 <p>
                     {touch
-                        ? 'Tap a planet to fly there · Tap a moon to preview, again to read · Tap the sun to switch theme'
-                        : 'Drag to explore · Scroll to zoom · Click a planet to fly to it · Hover a moon to preview, click to read · Click the sun to switch theme'}
+                        ? 'Tap a planet to fly there · Tap a moon to preview, again to read · Tap the sun to dive to the quantum level, double-tap the nucleus to return'
+                        : 'Drag to explore · Scroll to zoom · Click a planet to fly to it · Hover a moon to preview, click to read · Click the sun to dive to the quantum level, double-click the nucleus to return'}
                 </p>
             </div>
 

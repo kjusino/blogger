@@ -49,7 +49,7 @@ export interface SolarSystemOptions {
     onHover: (moonId: string | null) => void;
     onFocus: (planetId: string | null) => void;
     onNavigate: (route: string) => void;
-    onToggleTheme: () => void;
+    onToggleTheme?: () => void; // without it the sun is only a label
 }
 
 export interface SolarSystem {
@@ -814,12 +814,12 @@ export const createSolarSystem = (opts: SolarSystemOptions): SolarSystem => {
     sunBody
         .on('click', (event: MouseEvent) => {
             event.stopPropagation();
-            opts.onToggleTheme();
+            opts.onToggleTheme?.();
         })
         .on('keydown', (event: KeyboardEvent) => {
             if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();
-                opts.onToggleTheme();
+                opts.onToggleTheme?.();
             }
         });
 
@@ -851,6 +851,11 @@ export const createSolarSystem = (opts: SolarSystemOptions): SolarSystem => {
     // ── Theme ──────────────────────────────────────────────────────────────
 
     const applyThemeText = () => {
+        if (!opts.onToggleTheme) {
+            sunLabel.text('Kenneth');
+            sunBody.attr('aria-label', 'Kenneth');
+            return;
+        }
         sunLabel.text(`Kenneth ${siteDark ? '☀️' : '🌙'}`);
         const action = `Switch to ${siteDark ? 'light' : 'dark'} mode`;
         sunTitle.text(action);

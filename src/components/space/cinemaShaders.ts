@@ -143,9 +143,16 @@ uniform sampler2D uPlateB;
 uniform vec2 uSun;      // sun position, in aspect-corrected screen units
 uniform float uSunSize; // sun radius in the same units
 ${SKY_MAP}
+uniform float uQuantum;
+uniform sampler2D uOrbTex; // the orbitals, drawn at half size by ORBITAL_FS
 out vec4 o;
 void main(){
     vec2 sc = vec2((vUv.x * 2. - 1.) * uAspect, vUv.y * 2. - 1.);
+    if (uQuantum > .5) {
+        // The quantum level: the atom's orbitals take the place of the sky.
+        o = vec4(texture(uOrbTex, vUv).rgb, 1.);
+        return;
+    }
     // Each black hole bends the light of the far sky around itself (a point
     // lens: what is seen at angle t comes from t - E^2 / t), hides what is
     // behind its shadow, and carries a thin, Doppler-beamed accretion disc
@@ -185,6 +192,75 @@ void main(){
     float shaft = 1. / (1. + ds * ds * .020);
     col += vec3(1., .58, .26) * shaft * (.005 + .014 * B.a);
     o = vec4(col, 1.);
+}`;
+
+// ── Electron orbitals (the quantum level's "sky") ───────────────────────────
+// Soft clouds, so they are drawn at half size and scaled up.
+export const ORBITAL_FS = `${HEAD}
+in vec2 vUv;
+uniform sampler2D uPlateB;
+uniform float uAspect;
+#define ORBS 6
+uniform float uQuantum, uTime, uTanY, uOrbMax;
+uniform vec3 uCam, uRight, uUp, uFwd;
+uniform int uOrbN;
+uniform vec4 uOrb[ORBS];    // radius, angle of the first lobe, lobe pairs (0 = s), brightness
+uniform vec3 uOrbCol[ORBS];
+float hash12(vec2 p){
+    vec3 p3 = fract(vec3(p.xyx) * .1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+// Probability clouds, marched through the slab around the orbital plane.
+// Each orbital is a shell at its own radius: a sphere for s, and 2, 4 or 6
+// lobes (p, d, f) flattened toward the plane.
+vec3 orbitals(vec2 sc){
+    vec3 rd = normalize(uFwd + (uRight * sc.x + uUp * sc.y) * uTanY);
+    float v = length(sc);
+    vec3 col = mix(vec3(.011, .014, .032), vec3(.002, .003, .009), clamp(v * .55, 0., 1.));
+    float h = uOrbMax * .42;
+    if (abs(rd.y) < 1e-4) return col;
+    float ta = (h - uCam.y) / rd.y, tb = (-h - uCam.y) / rd.y;
+    float t0 = max(min(ta, tb), 0.), t1 = max(ta, tb);
+    if (t1 <= t0) return col;
+    const int STEPS = 8;
+    float dt = (t1 - t0) / float(STEPS);
+    float jit = .3 + .4 * hash12(gl_FragCoord.xy + fract(uTime) * 61.);
+    vec3 acc = vec3(0.);
+    for (int s = 0; s < STEPS; s++) {
+        vec3 p = uCam + rd * (t0 + (float(s) + jit) * dt);
+        float rho = length(p.xz);
+        float r3 = length(p);
+        float phi = atan(p.z, p.x);
+        // The clouds shimmer: slow drifting noise and faint standing ripples.
+        float n = texture(uPlateB, p.xz * .0013 + vec2(uTime * .006, -uTime * .004)).a
+                + texture(uPlateB, p.zx * .0031 - vec2(uTime * .009, uTime * .005)).a;
+        float shimmer = (.45 + 1.5 * n) * (1. + .16 * sin(rho * .22 - uTime * 1.7));
+        for (int i = 0; i < ORBS; i++) {
+            if (i >= uOrbN) break;
+            float R = uOrb[i].x;
+            float w = R * .105 + 6.;
+            float d;
+            if (uOrb[i].z < .5) {
+                float rr = (r3 - R) / w;
+                d = exp(-rr * rr) / w * .16;
+            } else {
+                float rr = (rho - R) / w;
+                float thick = R * .13 + 9.;
+                float a = cos(uOrb[i].z * (phi - uOrb[i].y));
+                d = exp(-rr * rr) * pow(a * a, 1.4) * exp(-pow(p.y / thick, 2.)) / thick;
+            }
+            acc += uOrbCol[i] * d * uOrb[i].w;
+        }
+        col += acc * dt * shimmer * .26;
+        acc = vec3(0.);
+    }
+    return col;
+}
+out vec4 o;
+void main(){
+    vec2 sc = vec2((vUv.x * 2. - 1.) * uAspect, vUv.y * 2. - 1.);
+    o = vec4(orbitals(sc), 1.);
 }`;
 
 // ── Stars ────────────────────────────────────────────────────────────────────
@@ -320,7 +396,7 @@ in vec3 vRay;
 uniform vec3 uCam, uCenter, uRight, uUp;
 uniform vec3 uAxis, uColA, uColB, uFade, uAmbient, uSunCol, uRingN;
 uniform float uRadius, uPx, uTime, uSpin, uSeed, uDim, uHover, uOct, uMargin;
-uniform int uType; // 0 sun, 1 rock, 2 gas giant, 3 ringed giant, 4 ocean world, 5 moon
+uniform int uType; // 0 sun, 1 rock, 2 gas giant, 3 ringed giant, 4 ocean world, 5 moon, 6 nucleus, 7 electron
 uniform sampler2D uMono;
 out vec4 o;
 ${NOISE}
@@ -349,6 +425,22 @@ float cells(vec3 x, float move){
         d = min(d, dot(r, r));
     }
     return sqrt(d);
+}
+// Nearest cell point: x = distance, y = a random number for that cell.
+vec2 cellId(vec3 x){
+    vec3 p = floor(x), f = fract(x);
+    float d = 9.;
+    float id = 0.;
+    for (int k = -1; k <= 1; k++)
+    for (int j = -1; j <= 1; j++)
+    for (int i = -1; i <= 1; i++) {
+        vec3 b = vec3(float(i), float(j), float(k));
+        vec3 h = hash33(p + b);
+        vec3 r = b - f + h;
+        float dd = dot(r, r);
+        if (dd < d) { d = dd; id = h.x + h.y * .37; }
+    }
+    return vec2(sqrt(d), fract(id * 7.));
 }
 vec3 bodyFrame(vec3 n){
     vec3 ax = normalize(uAxis);
@@ -517,6 +609,42 @@ void main(){
         return;
     }
 
+    if (uType == 6) {
+        // ── The nucleus: a tight ball of protons and neutrons. The ones
+        // under the monogram burn brighter, so the cluster spells it. ──
+        float mu = clamp(dot(n, V), 0., 1.);
+        vec3 s = bodyFrame(n);
+        vec2 c = cellId(s * 3.4);
+        float dome = 1. - smoothstep(0., .62, c.x);
+        vec3 proton = vec3(1., .40, .14), neutron = vec3(.22, .46, 1.);
+        vec3 col = mix(neutron, proton, step(.5, c.y)) * (.22 + 1.5 * dome * dome);
+        col *= .45 + .75 * pow(mu, .8);
+        col *= 1. + .12 * sin(uTime * 2.3 + c.y * 40.);
+        vec2 q = vec2(dot(n, uRight), dot(n, uUp)) / .64 * .5 + .5;
+        float mono = texture(uMono, q).r * step(0., min(min(q.x, q.y), min(1. - q.x, 1. - q.y)));
+        col = mix(col, vec3(1., .86, .56) * (1.1 + 3.2 * dome), mono * .92);
+        col += vec3(.35, .6, 1.) * pow(1. - mu, 2.5) * 1.3;
+        // The strong-force glow around it.
+        float pulse = .85 + .15 * sin(uTime * 1.3);
+        vec3 glow = vec3(.30, .55, 1.) * exp(-max(rr - 1., 0.) * 4.2) * 1.5 * pulse;
+        glow += vec3(1., .7, .4) * exp(-max(rr - 1., 0.) * 13.) * 1.2;
+        glow *= smoothstep(uMargin, uMargin * .6, rr);
+        o = vec4((col * cov + glow * (1. - cov)) * (1. + .2 * uHover), cov);
+        return;
+    }
+    if (uType == 7) {
+        // ── An electron: a point of light. uSpin is how "present" it is
+        // (it fades out and back in when it jumps). ──
+        float core = exp(-rr * rr * 2.6);
+        float halo = exp(-rr * 1.7) * .35;
+        float tw = .82 + .18 * sin(uTime * (7. + uSeed) + uSeed * 9.);
+        vec3 hue = mix(uColA, vec3(luma(uColA)), .1);
+        vec3 col = mix(hue, vec3(1.), core * .75) * (core * 5.5 + halo) * mix(tw, 1.25, uHover);
+        col *= smoothstep(uMargin, uMargin * .5, rr) * uSpin * mix(.25, 1., uDim);
+        o = vec4(col, 0.);
+        return;
+    }
+
     // ── Planets and moons ──
     vec3 wp = uCenter + pos;
     vec3 L = normalize(-wp);
@@ -646,7 +774,7 @@ uniform sampler2D uScene;
 uniform sampler2D uBloom;
 uniform vec2 uRes;
 uniform vec2 uSunUv;
-uniform float uAspect, uTime, uExposure, uFade, uBloomK, uStreakK, uGrain, uFlare, uSunR;
+uniform float uAspect, uTime, uExposure, uFade, uBloomK, uStreakK, uGrain, uFlare, uSunR, uFlash;
 out vec4 o;
 float hash12(vec2 p){
     vec3 p3 = fract(vec3(p.xyx) * .1031);
@@ -696,6 +824,8 @@ void main(){
         col += g * vis;
     }
 
+    // The white-out at the bottom of the dive between the two scales.
+    col += vec3(1., .93, .82) * uFlash;
     col *= uExposure;
     // Vignette.
     float v = smoothstep(.25, 1.25, r2 * 1.5);

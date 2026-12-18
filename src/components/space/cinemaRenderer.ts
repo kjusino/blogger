@@ -17,6 +17,7 @@ import {
     FULLSCREEN_VS,
     LINE_FS,
     LINE_VS,
+    ORBITAL_FS,
     PLATE_FS,
     SKY_FS,
     STAR_FS,
@@ -35,7 +36,7 @@ export interface RenderCamera {
 }
 
 export interface RenderBody {
-    type: number; // 0 sun, 1 rock, 2 gas giant, 3 ringed giant, 4 ocean, 5 moon
+    type: number; // 0 sun, 1 rock, 2 gas giant, 3 ringed, 4 ocean, 5 moon, 6 nucleus, 7 electron
     center: Vec3;
     radius: number;
     colorA: Vec3; // linear rgb
@@ -64,6 +65,13 @@ export interface RenderFrame {
     holes: Float32Array; // 8 floats
     holeDirs: Float32Array; // 4 floats
     swallow: number; // 1 = the holes eat stars, 0 = they only bend light
+    // The quantum level: the sky and stars give way to electron orbitals.
+    quantum: boolean;
+    orbitals: Float32Array; // per orbital: radius, lobe angle, lobe pairs, brightness
+    orbitalColors: Float32Array; // per orbital: linear rgb
+    orbitalCount: number;
+    orbitalMax: number; // radius of the outermost orbital
+    flash: number; // white-out during the dive between the two levels
     sunScreen: [number, number]; // CSS px
     sunScreenRadius: number; // CSS px
 }
@@ -76,6 +84,9 @@ export interface CinemaRenderer {
 }
 
 export const LINE_STRIDE = 10; // floats per guide-line vertex
+
+// How far past its radius each kind of body draws (glow, rings, corona).
+const MARGINS: Record<number, number> = { 0: 6, 3: 2.6, 4: 1.5, 6: 3.4, 7: 5 };
 
 interface Target {
     fbo: WebGLFramebuffer;
@@ -232,6 +243,7 @@ export const createCinemaRenderer = (
 
     const pPlate = makeProgram(FULLSCREEN_VS, PLATE_FS, ['aPos']);
     const pSky = makeProgram(FULLSCREEN_VS, SKY_FS, ['aPos']);
+    const pOrb = makeProgram(FULLSCREEN_VS, ORBITAL_FS, ['aPos']);
     const pStar = makeProgram(STAR_VS, STAR_FS, ['aStar', 'aLight']);
     const pLine = makeProgram(LINE_VS, LINE_FS, ['aP', 'aCol', 'aLine']);
     const pBody = makeProgram(BODY_VS, BODY_FS, ['aPos']);
@@ -364,11 +376,14 @@ export const createCinemaRenderer = (
     let pw = 1;
     let ph = 1;
     let scene: Target | null = null;
+    let orb: Target | null = null;
     let down: Target[] = [];
     let up: Target[] = [];
 
     const freeTargets = () => {
         if (scene) freeTarget(scene);
+        if (orb) freeTarget(orb);
+        orb = null;
         down.forEach(freeTarget);
         up.forEach(freeTarget);
         scene = null;
@@ -389,6 +404,7 @@ export const createCinemaRenderer = (
         canvas.height = ph;
         freeTargets();
         scene = makeTarget(pw, ph);
+        orb = makeTarget(Math.max(2, pw >> 1), Math.max(2, ph >> 1));
         let lw = pw;
         let lh = ph;
         const levels = quality.low ? BLOOM_LEVELS_MAX - 1 : BLOOM_LEVELS_MAX;
@@ -419,17 +435,37 @@ export const createCinemaRenderer = (
     };
 
     const render = (frame: RenderFrame) => {
-        if (!scene || gl.isContextLost()) return;
+        if (!scene || !orb || gl.isContextLost()) return;
         const aspect = pw / ph;
         const cam = frame.camera;
 
-        // 1. Sky
-        toTarget(scene, pw, ph);
+        // 1. Sky: deep space, or at the quantum level the atom's orbitals
         gl.disable(gl.BLEND);
+        if (frame.quantum) {
+            toTarget(orb, orb.w, orb.h);
+            gl.useProgram(pOrb.program);
+            const uo = pOrb.uniforms;
+            bindTex(0, plateB.tex, uo.uPlateB);
+            gl.uniform1f(uo.uAspect, aspect);
+            gl.uniform1f(uo.uTime, frame.time);
+            gl.uniform1f(uo.uTanY, cam.tanY);
+            gl.uniform1f(uo.uOrbMax, frame.orbitalMax);
+            v3(uo.uCam, cam.pos);
+            v3(uo.uRight, cam.right);
+            v3(uo.uUp, cam.up);
+            v3(uo.uFwd, cam.fwd);
+            gl.uniform1i(uo.uOrbN, frame.orbitalCount);
+            gl.uniform4fv(uo['uOrb[0]'], frame.orbitals);
+            gl.uniform3fv(uo['uOrbCol[0]'], frame.orbitalColors);
+            drawQuad();
+        }
+        toTarget(scene, pw, ph);
         gl.useProgram(pSky.program);
         setSky(pSky, frame, aspect);
         bindTex(0, plateA.tex, pSky.uniforms.uPlateA);
         bindTex(1, plateB.tex, pSky.uniforms.uPlateB);
+        bindTex(2, orb.tex, pSky.uniforms.uOrbTex);
+        gl.uniform1f(pSky.uniforms.uQuantum, frame.quantum ? 1 : 0);
         gl.uniform2f(
             pSky.uniforms.uSun,
             ((frame.sunScreen[0] / cssW) * 2 - 1) * aspect,
@@ -440,13 +476,15 @@ export const createCinemaRenderer = (
 
         // 2. Stars
         gl.enable(gl.BLEND);
-        gl.blendFunc(gl.ONE, gl.ONE);
-        gl.useProgram(pStar.program);
-        setSky(pStar, frame, aspect);
-        bindTex(0, plateA.tex, pStar.uniforms.uPlateA);
-        gl.uniform1f(pStar.uniforms.uDpr, ratio);
-        gl.bindVertexArray(starVao);
-        gl.drawArrays(gl.POINTS, 0, starCount);
+        if (!frame.quantum) {
+            gl.blendFunc(gl.ONE, gl.ONE);
+            gl.useProgram(pStar.program);
+            setSky(pStar, frame, aspect);
+            bindTex(0, plateA.tex, pStar.uniforms.uPlateA);
+            gl.uniform1f(pStar.uniforms.uDpr, ratio);
+            gl.bindVertexArray(starVao);
+            gl.drawArrays(gl.POINTS, 0, starCount);
+        }
 
         // 3. Orbit guides
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -486,7 +524,7 @@ export const createCinemaRenderer = (
             gl.uniform1i(ub.uType, body.type);
             v3(ub.uCenter, body.center);
             gl.uniform1f(ub.uRadius, body.radius);
-            const margin = body.type === 0 ? 6 : body.type === 3 ? 2.6 : body.type === 4 ? 1.5 : 1.45;
+            const margin = MARGINS[body.type] ?? 1.45;
             gl.uniform1f(ub.uMargin, margin);
             gl.uniform1f(ub.uPx, body.radius / Math.max(body.pixelRadius, 0.5));
             gl.uniform1f(ub.uOct, Math.max(1.5, Math.min(6, Math.log2(Math.max(body.pixelRadius, 2)) - 0.6)));
@@ -541,7 +579,8 @@ export const createCinemaRenderer = (
         gl.uniform1f(uf.uExposure, 1);
         gl.uniform1f(uf.uFade, frame.fade);
         gl.uniform1f(uf.uBloomK, 0.3 / down.length);
-        gl.uniform1f(uf.uStreakK, 1);
+        gl.uniform1f(uf.uStreakK, frame.quantum ? 0.3 : 1);
+        gl.uniform1f(uf.uFlash, frame.flash);
         gl.uniform1f(uf.uGrain, 0.038);
         gl.uniform1f(uf.uFlare, 1);
         gl.uniform1f(uf.uSunR, frame.sunScreenRadius / cssH);
