@@ -22,7 +22,7 @@ function LatestPosts({ count = 4 }: { count?: number }) {
             <h2 className="RelatedReading-heading">Latest writing</h2>
             <div className="RelatedReading-cards">
                 {posts.map((a) => {
-                    const thumb = require(`../articles/pics/${a.pics[0]}`);
+                    const thumb = require(`../articles/pics/${a.ogImage ?? a.pics[0]}`);
                     return (
                         <Link
                             key={a.route}
