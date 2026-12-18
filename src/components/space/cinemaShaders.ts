@@ -263,12 +263,107 @@ void main(){
     o = vec4(orbitals(sc), 1.);
 }`;
 
+// ── The galaxy (the galaxy level's backdrop) ─────────────────────────────────
+// A barred spiral in the plane of the graph, seen from the same camera: warm
+// bulge and bar, two blue arms with dust lanes and pink star-forming knots.
+// The central black hole bends its light, and each theme is a cluster of
+// young stars and glowing gas riding in the disc.
+export const GALAXY_FS = `${HEAD}
+in vec2 vUv;
+uniform sampler2D uPlateA;
+uniform sampler2D uPlateB;
+uniform float uAspect, uTanY, uGalR, uSpin;
+uniform vec3 uCam, uRight, uUp, uFwd;
+uniform vec3 uBh; // black hole on screen: x, y, shadow radius
+#define ORBS 6
+uniform int uOrbN;
+uniform vec4 uOrb[ORBS];    // cluster x, z, size, brightness
+uniform vec3 uOrbCol[ORBS];
+out vec4 o;
+float hash12(vec2 p){
+    vec3 p3 = fract(vec3(p.xyx) * .1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+float vnoise(vec2 p){
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3. - 2. * f);
+    return mix(mix(hash12(i), hash12(i + vec2(1, 0)), f.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), f.x), f.y);
+}
+float fbm(vec2 p){
+    float a = .5, s = 0.;
+    for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.7; a *= .5; }
+    return s;
+}
+void main(){
+    vec2 sc = vec2((vUv.x * 2. - 1.) * uAspect, vUv.y * 2. - 1.);
+    vec3 col = vec3(.0025, .003, .006);
+    // Light passing the hole is bent: what is seen here left from nearer in.
+    vec2 d = sc - uBh.xy;
+    float e = uBh.z * 2.3;
+    vec2 bent = sc - d * (e * e) / max(dot(d, d), uBh.z * uBh.z * .6);
+    vec3 rd = normalize(uFwd + (uRight * bent.x + uUp * bent.y) * uTanY);
+    if (rd.y < -1e-4) {
+        vec2 p = uCam.xz + rd.xz * (-uCam.y / rd.y);
+        float cs = cos(uSpin), sn = sin(uSpin);
+        vec2 q = vec2(cs * p.x + sn * p.y, -sn * p.x + cs * p.y) / uGalR; // turns with the galaxy
+        float r = length(q);
+        float phi = atan(q.y, q.x);
+        float n1 = fbm(q * 5. + 3.1);
+        float n2 = fbm(q * 13. + 9.4);
+        float n3 = texture(uPlateA, q * .19 + .5).a;
+        float n4 = smoothstep(.45, .75, fbm(q * 9. - 5.2));
+        // Bulge and bar.
+        float bulge = exp(-r * r / (.11 * .11)) * (.10 + .90 * smoothstep(.015, .15, r));
+        float bar = exp(-(q.x * q.x / (.27 * .27) + q.y * q.y / (.07 * .07))) * (.2 + .8 * smoothstep(.015, .12, r));
+        // Two logarithmic arms leaving the ends of the bar, ragged with
+        // clumps and spurs.
+        float wind = 2. * (phi - log(max(r, .04)) * 3.1) + 2.2 * (n1 - .5);
+        float arm = pow(max(.5 + .5 * cos(wind), 0.), 3.4);
+        float inArms = smoothstep(.16, .32, r);
+        float disk = exp(-r * 3.0);
+        float clump = .25 + 1.9 * smoothstep(.3, .75, n2) + .6 * n1;
+        float stars = disk * (.10 + 1.7 * arm * inArms * clump);
+        // Dust on the inside edge of each arm, and wisps across the bar.
+        float lane = pow(max(.5 + .5 * cos(wind + 1.0), 0.), 6.) * inArms + .45 * smoothstep(.45, .9, n1) * bar;
+        float dust = clamp(lane * (.4 + 1.1 * n4 + .5 * n1) + .35 * n4 * inArms * arm + .1 * n3, 0., 1.);
+        // Star-forming knots along the arms.
+        float knots = pow(smoothstep(.55, .85, n2), 2.) * arm * inArms * disk * 2.2;
+        vec3 g = vec3(1., .78, .52) * (bulge * .62 + bar * .26)
+               + vec3(.52, .68, 1.) * stars * .85
+               + vec3(1., .30, .42) * knots;
+        g *= 1. - .82 * dust;
+        // The disc resolves into stars close up.
+        vec2 cell = floor(p * 1.4);
+        float h = hash12(cell);
+        vec2 f = fract(p * 1.4) - .5 - (vec2(hash12(cell + 7.1), hash12(cell + 3.3)) - .5) * .7;
+        float speck = step(.9, h) * exp(-dot(f, f) * 26.) * (stars * 5. + bulge * .8 + bar * .5);
+        g += mix(vec3(.75, .85, 1.), vec3(1., .85, .65), hash12(cell + 1.7)) * speck * (1. - .6 * dust);
+        g *= smoothstep(1.3, .85, r);
+        // The themes: clusters of young stars in glowing gas.
+        for (int i = 0; i < ORBS; i++) {
+            if (i >= uOrbN) break;
+            vec2 dc = (p - uOrb[i].xy) / uOrb[i].z;
+            float dd = dot(dc, dc);
+            float gas = exp(-dd * 1.1) * (.3 + 1.1 * n2);
+            float core = exp(-dd * 5.);
+            vec2 c2 = floor(p * .55 + float(i) * 17.);
+            vec2 f2 = fract(p * .55 + float(i) * 17.) - .5 - (vec2(hash12(c2 + 2.2), hash12(c2 + 9.4)) - .5) * .7;
+            float young = step(.62, hash12(c2)) * exp(-dot(f2, f2) * 30.) * exp(-dd * 1.6) * 2.2;
+            g += (uOrbCol[i] * (gas * .30 + core * .12) + mix(uOrbCol[i], vec3(1.), .55) * young) * uOrb[i].w;
+        }
+        col += max(g, 0.);
+    }
+    o = vec4(col, 1.);
+}`;
+
 // ── Stars ────────────────────────────────────────────────────────────────────
 export const STAR_VS = `#version 300 es
 in vec3 aStar;  // plate x, plate y, depth
 in vec4 aLight; // rgb colour, flux
 uniform sampler2D uPlateA;
 uniform float uDpr;
+uniform float uStarGain;
 ${SKY_MAP}
 out vec3 vCol;
 out vec3 vShape; // xy = direction the star is drawn out along, z = how much
@@ -330,7 +425,7 @@ void main(){
     float size = 1.25 + 1.5 * smoothstep(.3, 6., flux);
     gl_PointSize = max(2., size * uDpr * 1.6) * (1. + stretch);
     vShape = vec3(pullDir, stretch);
-    vCol = aLight.rgb * min(flux * gain, 9.) * seen;
+    vCol = aLight.rgb * min(flux * gain, 9.) * seen * uStarGain;
 }`;
 
 export const STAR_FS = `${HEAD}
@@ -396,7 +491,7 @@ in vec3 vRay;
 uniform vec3 uCam, uCenter, uRight, uUp;
 uniform vec3 uAxis, uColA, uColB, uFade, uAmbient, uSunCol, uRingN;
 uniform float uRadius, uPx, uTime, uSpin, uSeed, uDim, uHover, uOct, uMargin;
-uniform int uType; // 0 sun, 1 rock, 2 gas giant, 3 ringed giant, 4 ocean world, 5 moon, 6 nucleus, 7 electron
+uniform int uType; // 0 sun, 1 rock, 2 gas giant, 3 ringed giant, 4 ocean world, 5 moon, 6 nucleus, 7 electron/star, 8 galactic black hole
 uniform sampler2D uMono;
 out vec4 o;
 ${NOISE}
@@ -630,6 +725,31 @@ void main(){
         glow += vec3(1., .7, .4) * exp(-max(rr - 1., 0.) * 13.) * 1.2;
         glow *= smoothstep(uMargin, uMargin * .6, rr);
         o = vec4((col * cov + glow * (1. - cov)) * (1. + .2 * uHover), cov);
+        return;
+    }
+    if (uType == 8) {
+        // ── The black hole at the centre of the galaxy: a shadow, a photon
+        // ring, and a thin accretion disc, brighter on the side turning
+        // toward us, whose far side is bent into an arc over the shadow. The
+        // monogram glows faintly inside, like embers. ──
+        vec2 g = vec2(dot(oc + rd * (-b), uRight), dot(oc + rd * (-b), uUp)) / R;
+        float gr = length(g);
+        float doppler = 1. + .6 * (-g.x / max(gr, .001));
+        float halo = exp(-pow((gr - 1.55) / .22, 2.)) * (.7 + .3 * doppler);
+        float photon = exp(-pow((gr - 1.16) / .05, 2.)) * .9;
+        float discX = smoothstep(6.4, 2.2, abs(g.x));
+        float flick = .88 + .12 * sin(uTime * 1.7 + g.x * 3.);
+        float disc = exp(-pow((g.y + .10) / .11, 2.)) * discX * (1. + .8 * (-g.x / 5.)) * flick;
+        float glowG = exp(-gr * .5) * .12;
+        // Only the near side of the disc crosses in front of the shadow.
+        float outside = smoothstep(.92, 1.12, gr);
+        vec3 fire = vec3(1., .70, .40) * ((halo * .6 + photon + glowG) * outside + disc * 1.25) * 3.6;
+        fire *= smoothstep(uMargin, uMargin * .7, gr);
+        vec2 q = g / .62 * .5 + .5;
+        float mono = texture(uMono, q).r * step(0., min(min(q.x, q.y), min(1. - q.x, 1. - q.y)));
+        vec3 ember = vec3(1., .42, .12) * mono * (.22 + .07 * sin(uTime * .9)) * (1. + uHover);
+        float shadow = clamp((1.04 - gr) * R / uPx + .5, 0., 1.);
+        o = vec4(ember * shadow + fire * (1. + .25 * uHover), shadow);
         return;
     }
     if (uType == 7) {

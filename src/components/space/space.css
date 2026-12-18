@@ -358,11 +358,20 @@
     /* Letter-spacing trails the last letter; pull the block back to centre. */
     padding-left: 0.18em;
 }
-/* The second electron of an entangled pair exists only at the quantum level. */
+/* The second star or electron of a pair exists only where posts are scattered
+   points: in the galaxy and in the atom. */
 .sg-twin {
     display: none;
 }
-.sg-overlay.is-quantum .sg-twin {
+.sg-overlay.is-quantum .sg-twin,
+.sg-overlay.is-galaxy .sg-twin {
+    display: block;
+}
+/* The black holes of the solar system's sky: doors to the galaxy. */
+.sg-hole-node {
+    display: none;
+}
+.sg-overlay.is-solar .sg-hole-node {
     display: block;
 }
 /* During the dive between the two levels the labels step out of the shot. */
