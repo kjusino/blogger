@@ -1,0 +1,410 @@
+/* ── /learn: the learning app. Phone first, in the site's theme. ─────────── */
+
+.lr-page {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 1.5rem 1rem 4rem;
+    text-align: left;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', sans-serif;
+    font-size: 16px;
+    line-height: 1.55;
+    color: var(--text-body);
+}
+.lr-page h1 {
+    font-size: 1.9rem;
+    line-height: 1.15;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text-bright);
+    margin: 0 0 0.5rem;
+}
+.lr-page h2 {
+    font-size: 1.35rem;
+    color: var(--text-bright);
+    margin: 0 0 0.5rem;
+}
+.lr-page a {
+    color: var(--accent);
+    text-decoration: none;
+}
+.lr-eyebrow {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.5rem;
+}
+.lr-header {
+    margin-bottom: 1.5rem;
+}
+.lr-lede {
+    margin: 0 0 1rem;
+    color: var(--text-muted);
+}
+.lr-back {
+    display: inline-block;
+    font-size: 0.9rem;
+    margin-bottom: 1rem;
+}
+
+/* Stats row */
+.lr-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.1rem;
+    font-size: 0.88rem;
+    color: var(--text-muted);
+    margin: 0.4rem 0 1rem;
+}
+.lr-stats b {
+    color: var(--text-bright);
+    font-weight: 700;
+}
+
+/* Subject cards on /learn */
+.lr-pack {
+    display: block;
+    padding: 1.1rem 1.2rem;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--card-bg);
+    margin-bottom: 1rem;
+    transition: border-color 0.2s ease;
+}
+.lr-page a.lr-pack {
+    color: inherit;
+}
+.lr-pack:hover {
+    border-color: var(--accent);
+}
+.lr-pack-title {
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--text-bright);
+}
+.lr-pack-tagline {
+    color: var(--text-muted);
+    margin-bottom: 0.2rem;
+}
+
+/* Buttons */
+.lr-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 1.1rem;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    font: 600 0.95rem -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    cursor: pointer;
+    text-decoration: none;
+}
+.lr-page a.lr-btn {
+    color: var(--text);
+}
+.lr-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+}
+.lr-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+.lr-btn.is-primary,
+.lr-page a.lr-btn.is-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+}
+.lr-btn.is-quiet {
+    border-color: transparent;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+.lr-btn.is-big {
+    width: 100%;
+    min-height: 52px;
+    font-size: 1.05rem;
+}
+
+/* Units on a subject page */
+.lr-units {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.lr-unit {
+    display: flex;
+    gap: 0.9rem;
+    padding: 1rem 0;
+    border-top: 1px solid var(--border-subtle, var(--border));
+}
+.lr-unit-num {
+    flex: 0 0 auto;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.9rem;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    color: var(--text-bright);
+}
+.lr-unit.is-planned .lr-unit-num {
+    color: var(--text-dim);
+}
+.lr-unit-body {
+    flex: 1;
+    min-width: 0;
+}
+.lr-unit-title {
+    font-weight: 700;
+    color: var(--text-bright);
+}
+.lr-unit.is-planned .lr-unit-title {
+    color: var(--text-muted);
+}
+.lr-unit-summary {
+    font-size: 0.92rem;
+    color: var(--text-muted);
+    margin-bottom: 0.5rem;
+}
+.lr-unit-meta {
+    font-size: 0.82rem;
+    color: var(--text-dim);
+    margin: 0.3rem 0 0.6rem;
+}
+.lr-readings {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 1rem;
+    font-size: 0.85rem;
+    margin-bottom: 0.6rem;
+}
+
+/* Progress bars */
+.lr-bar {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--border);
+    overflow: hidden;
+}
+.lr-bar span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    border-radius: inherit;
+    transition: width 0.3s ease;
+}
+.lr-bar.is-session {
+    margin: 0.2rem 0 1rem;
+}
+
+.lr-footer {
+    margin-top: 2rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border-subtle, var(--border));
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    align-items: flex-start;
+}
+
+/* ── Session ── */
+.lr-session-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+}
+.lr-session-top .lr-back {
+    margin-bottom: 0.4rem;
+}
+.lr-count {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+.lr-where {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    margin-bottom: 0.6rem;
+}
+.lr-finished {
+    text-align: center;
+    padding: 3rem 0;
+}
+
+/* ── A card ── */
+.lr-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+}
+.lr-kind {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+}
+.lr-prompt {
+    font-size: 1.1rem;
+    line-height: 1.5;
+    color: var(--text-bright);
+}
+.lr-line {
+    display: block;
+}
+.lr-prompt code,
+.lr-explain code,
+.lr-hints code,
+.lr-model code {
+    font-size: 0.88em;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0 4px;
+}
+.lr-code {
+    overflow-x: auto;
+}
+
+/* Answer inputs: big, easy to tap */
+.lr-input,
+.lr-textarea,
+.lr-editor {
+    box-sizing: border-box;
+    width: 100%;
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    background: var(--card-bg);
+    color: var(--text-bright);
+    padding: 0.75rem 0.9rem;
+    font-size: 16px; /* 16px stops iOS from zooming in on focus */
+    outline: none;
+}
+.lr-input {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    min-height: 52px;
+}
+.lr-input:focus,
+.lr-textarea:focus,
+.lr-editor:focus {
+    border-color: var(--accent);
+}
+.lr-input.is-wrong {
+    border-color: #d9534f;
+}
+.lr-input.is-right {
+    border-color: #2e9d5b;
+}
+.lr-textarea {
+    font-family: inherit;
+    resize: vertical;
+}
+.lr-editor {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 14px;
+    line-height: 1.5;
+    white-space: pre;
+    overflow-x: auto;
+    resize: vertical;
+    tab-size: 4;
+}
+@media (max-width: 480px) {
+    .lr-editor {
+        font-size: 16px;
+    }
+}
+.lr-output {
+    margin: 0;
+    padding: 0.7rem 0.9rem;
+    border-radius: 10px;
+    background: #1e1e1e;
+    color: #f2b8b5;
+    font-size: 13px;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+.lr-output.is-ok {
+    color: #9ee2b5;
+}
+
+.lr-verdict {
+    font-weight: 600;
+}
+.lr-verdict.is-wrong {
+    color: #d9534f;
+}
+.lr-verdict.is-right {
+    color: #2e9d5b;
+}
+.lr-hints {
+    margin: 0;
+    padding: 0.7rem 0.9rem 0.7rem 2rem;
+    border-radius: 10px;
+    background: var(--card-bg);
+    border: 1px dashed var(--border);
+    color: var(--text-body);
+    font-size: 0.95rem;
+}
+.lr-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+.lr-actions .lr-btn.is-primary {
+    flex: 1 1 auto;
+}
+.lr-explain {
+    color: var(--text-body);
+    font-size: 0.98rem;
+}
+.lr-model {
+    padding: 0.8rem 0.9rem;
+    border-radius: 10px;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+}
+.lr-model-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 0.35rem;
+}
+.lr-answer {
+    font-size: 1.05rem;
+}
+.lr-rubric {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+.lr-check {
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+    cursor: pointer;
+}
+.lr-check input {
+    width: 20px;
+    height: 20px;
+    margin-top: 2px;
+    accent-color: var(--accent);
+    flex: 0 0 auto;
+}
+.lr-source {
+    font-size: 0.82rem;
+}

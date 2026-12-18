@@ -10,6 +10,13 @@ interface Project {
 
 const PROJECTS: Project[] = [
     {
+        name: 'Study with me',
+        description:
+            'What I am learning, as exercises you do instead of read: shapes to predict, gradients to compute, code that runs in your browser, ideas to explain. Spaced repetition brings back what you are about to forget. First subject: deep learning, from tensors to large language models.',
+        url: '/learn',
+        displayUrl: 'kennethjusino.com/learn',
+    },
+    {
         name: 'LeanLingo',
         description:
             'A Duolingo-style interactive learning platform for Lean 4, the programming language and theorem prover. Practice formal verification through bite-sized lessons.',
@@ -40,8 +47,9 @@ const Projects = () => (
                     key={p.url}
                     className="project-card"
                     href={p.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    // Projects on this site open in place; others in a new tab.
+                    target={p.url.startsWith('/') ? undefined : '_blank'}
+                    rel={p.url.startsWith('/') ? undefined : 'noopener noreferrer'}
                 >
                     {p.image && (
                         <img
