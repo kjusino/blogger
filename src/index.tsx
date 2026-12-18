@@ -1,6 +1,8 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
+// Lean syntax highlighting for every code block on the site
+import './resources/leanPrism';
 import App from './App';
 import { ThemeProvider } from './context/ThemeContext';
 // import reportWebVitals from './reportWebVitals';

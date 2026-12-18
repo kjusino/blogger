@@ -14,4 +14,9 @@ export interface ArticleProps {
     audioSrc?: string;
     videoSrc?: string;
     hidden?: boolean;
+    // Static image for link previews (in pics/). Defaults to pics[0].
+    ogImage?: string;
+    // A term the post coins or defines, for search engines (JSON-LD DefinedTerm).
+    termName?: string;
+    termDescription?: string;
 }

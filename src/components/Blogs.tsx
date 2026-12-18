@@ -104,6 +104,16 @@ const NODES: GraphNode[] = [
         themes: ['math', 'cs'],
     },
     {
+        id: 'less_is_more',
+        label: 'Big Proof',
+        type: 'post',
+        route: '/big-proof',
+        r: 11,
+        color: THEME_COLORS.math,
+        theme: 'math',
+        themes: ['math', 'cs'],
+    },
+    {
         id: 'about',
         label: 'About Me',
         type: 'post',
@@ -123,6 +133,8 @@ const RAW_LINKS: RawLink[] = [
     { source: 'cs', target: 'ai_engineering' },
     { source: 'cs', target: 'lean_grad' },
     { source: 'math', target: 'lean_grad' },
+    { source: 'cs', target: 'less_is_more' },
+    { source: 'math', target: 'less_is_more' },
     { source: 'culture', target: 'about' },
 ];
 

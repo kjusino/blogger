@@ -9,6 +9,9 @@ interface OgEntry {
     title: string;
     description: string;
     image: string;
+    createdDate?: string;
+    termName?: string;
+    termDescription?: string;
 }
 
 const allDataSource = fs.readFileSync(path.join(ARTICLES_DIR, 'allData.tsx'), 'utf-8');
@@ -32,7 +35,7 @@ for (const file of articleFiles) {
     const title = extractField(source, 'title');
     if (!title) continue;
 
-    const pic = extractFirstPic(source);
+    const pic = extractField(source, 'ogImage') || extractFirstPic(source);
     if (!pic) continue;
 
     const description = extractField(source, 'abstract') || extractField(source, 'caption') || title;
@@ -49,6 +52,9 @@ for (const file of articleFiles) {
         title,
         description,
         image: `/og/${pic}`,
+        createdDate: extractField(source, 'createdDate'),
+        termName: extractField(source, 'termName'),
+        termDescription: extractField(source, 'termDescription'),
     };
 }
 
