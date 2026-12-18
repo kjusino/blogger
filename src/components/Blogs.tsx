@@ -446,17 +446,28 @@ const Blogs = () => {
 
                 <button
                     type="button"
-                    className={`sg-back ${focused ? 'is-visible' : ''}`}
-                    onClick={() => engineRef.current?.focusPlanet(null)}
-                    tabIndex={focused ? 0 : -1}
-                    aria-hidden={!focused}
+                    className="sg-reset"
+                    onClick={() => {
+                        engineRef.current?.clearSelection();
+                        engineRef.current?.focusPlanet(null);
+                    }}
+                    aria-label="Reset view"
+                    title="Reset view"
                 >
-                    <span aria-hidden="true">←</span> Whole system
-                    {focusedName ? (
-                        <span style={{ opacity: 0.55, fontWeight: 500 }}>
-                            · {focusedName}
-                        </span>
-                    ) : null}
+                    <svg
+                        viewBox="0 0 24 24"
+                        width="18"
+                        height="18"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                    >
+                        <path d="M3 12a9 9 0 1 0 3-6.7" />
+                        <polyline points="3 3 3 8 8 8" />
+                    </svg>
                 </button>
 
                 <div
