@@ -5,7 +5,7 @@ const introData: ArticleProps = {
     route: '/',
     title: 'Math ∩ Programming ∩ Science ∩ Culture',
     pics: ['profilepic.jpg'],
-    caption: 'Khoury College, Northeastern University, 2026',
+    caption: 'Northeastern Khoury, 2026',
     content: [
         <h2>
             👋🏽 <a href="/cv">I'm Kenneth</a>
