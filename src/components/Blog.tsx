@@ -20,6 +20,7 @@ function Blog({
     createdDate,
     audioSrc,
     videoSrc,
+    layout,
 }: {
     route: string;
     title: string;
@@ -32,6 +33,7 @@ function Blog({
     createdDate?: string;
     audioSrc?: string;
     videoSrc?: string;
+    layout?: 'cv';
 }) {
     usePageTracking(route);
 
@@ -49,39 +51,45 @@ function Blog({
     const img2 =
         pics.length > 1 ? require(`../articles/pics/${pics[1]}`) : undefined;
 
-    const articleClass = isBlogPost ? 'Article blog-page' : 'Article';
+    const articleClass = isBlogPost
+        ? 'Article blog-page'
+        : layout === 'cv'
+          ? 'Article Article--cv'
+          : 'Article';
 
     return (
         <div className={articleClass}>
-            <header className="Article-header">
-                <h1>{title}</h1>
-                <em className="Abstract">{abstract}</em>
-                <figure>
-                    <a
-                        href={img}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="hero-zoom"
-                        title="Click to open full size"
-                    >
-                        <img src={img} className="App-logo" alt={caption} />
-                    </a>
-                    <figcaption className="Caption">{caption}</figcaption>
-                </figure>
-                {isBlogPost && createdDate && (
-                    <div className="publish-meta">
-                        <time className="publish-date" dateTime={createdDate}>
-                            {formatDate(createdDate)}
-                        </time>
-                        {tags && tags.length > 0 && (
-                            <div className="ThemeTags">
-                                <ThemeBadge tags={tags} size={14} />
-                                <span>{tags.join(' · ')}</span>
-                            </div>
-                        )}
-                    </div>
-                )}
-            </header>
+            {layout !== 'cv' && (
+                <header className="Article-header">
+                    <h1>{title}</h1>
+                    <em className="Abstract">{abstract}</em>
+                    <figure>
+                        <a
+                            href={img}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="hero-zoom"
+                            title="Click to open full size"
+                        >
+                            <img src={img} className="App-logo" alt={caption} />
+                        </a>
+                        <figcaption className="Caption">{caption}</figcaption>
+                    </figure>
+                    {isBlogPost && createdDate && (
+                        <div className="publish-meta">
+                            <time className="publish-date" dateTime={createdDate}>
+                                {formatDate(createdDate)}
+                            </time>
+                            {tags && tags.length > 0 && (
+                                <div className="ThemeTags">
+                                    <ThemeBadge tags={tags} size={14} />
+                                    <span>{tags.join(' · ')}</span>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </header>
+            )}
             {audioSrc && <AudioPlayer src={audioSrc} title={title} route={route} />}
             {videoSrc && <VideoPlayer src={videoSrc} title={title} route={route} />}
             <article className="Content">{content}</article>

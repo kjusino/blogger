@@ -30,6 +30,7 @@ function App() {
                 createdDate={blog.createdDate}
                 audioSrc={blog.audioSrc}
                 videoSrc={blog.videoSrc}
+                layout={blog.layout}
             />
         );
         routes.push(<Route key={blog.route} path={blog.route} element={component} />);
