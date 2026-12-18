@@ -337,7 +337,10 @@
     left: 50%;
     top: 50%;
     white-space: nowrap;
-    pointer-events: none;
+    /* Names are click targets too: the dots alone are hard to hit. Events on
+       the name reach its node (hover, click, tap) like the dot's do. */
+    pointer-events: auto;
+    cursor: pointer;
     font-size: var(--sg-font);
     line-height: 1.3;
     color: var(--sg-label);
@@ -378,7 +381,8 @@
 .sg-overlay .sg-node {
     transition: opacity 0.45s ease;
 }
-.sg-overlay.is-diving .sg-node {
+.sg-overlay.is-diving .sg-node,
+.sg-overlay.is-diving .sg-tag {
     opacity: 0;
     pointer-events: none;
 }
