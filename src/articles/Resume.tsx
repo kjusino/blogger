@@ -28,7 +28,7 @@ const resume: ArticleProps = {
     route: '/cv',
     title: 'Kenneth Jusino',
     pics: ['profilepic.jpg'],
-    caption: 'CS PhD Candidate · NSF CSGrad4US Fellow · AI × Formal Methods',
+    caption: 'CS PhD Student · NSF CSGrad4US Fellow · AI × Formal Methods',
     content: [
         <div
             style={{
@@ -49,7 +49,7 @@ const resume: ArticleProps = {
                     <div style={rowSB}>
                         <span style={instName}>Northeastern University</span>
                         <span style={meta}>
-                            Boston, MA · Incoming Fall 2026
+                            Boston, MA · 2026–Present
                         </span>
                     </div>
                     <div style={degree}>Ph.D. in Computer Science</div>
@@ -234,8 +234,8 @@ const resume: ArticleProps = {
                         {
                             title: 'Senior Manager of Software Engineering, R&D',
                             org: 'Roche',
-                            years: '2024–Present',
-                            current: true,
+                            years: '2024–2026',
+                            current: false,
                         },
                         {
                             title: 'Manager of Software Engineering, R&D',
