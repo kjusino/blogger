@@ -3,15 +3,17 @@ import { Source } from '../engine/types';
 
 // The textbook section a card practises, shown live from the book itself
 // (the page is embedded and scrolled to the section's anchor). On wide
-// screens it sits beside the problem; on phones it opens above it.
+// screens it sits beside the problem; on phones it sits below it, in its
+// own scrollable window, so you can read and answer on one screen.
 
 const OPEN_KEY = 'learn:readerOpen';
 
 const readOpen = (): boolean => {
     try {
-        return window.localStorage.getItem(OPEN_KEY) === '1';
+        // Open unless you've closed it before.
+        return window.localStorage.getItem(OPEN_KEY) !== '0';
     } catch {
-        return false;
+        return true;
     }
 };
 

@@ -465,11 +465,20 @@
     color: var(--accent);
     text-decoration: none;
 }
+/* Phones: the question first, the reading under it in its own scroll window. */
+.lr-split.has-reader {
+    display: flex;
+    flex-direction: column;
+}
+.lr-split.has-reader .lr-reader {
+    order: 2;
+    margin: 1.5rem 0 0;
+}
 .lr-reader-frame {
     display: none;
     width: 100%;
-    height: 68vh;
-    height: 68dvh;
+    height: 55vh;
+    height: 55dvh;
     border: 0;
     border-top: 1px solid var(--border);
     background: #fff;
@@ -493,6 +502,12 @@
         position: sticky;
         top: 1rem;
         margin: 0;
+        grid-column: 1;
+        grid-row: 1;
+    }
+    .lr-split.has-reader .lr-card {
+        grid-column: 2;
+        grid-row: 1;
     }
     .lr-split.has-reader .lr-reader-toggle {
         cursor: default;
