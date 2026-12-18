@@ -178,7 +178,7 @@ app.listen(PORT, () => {
 const AiEngineering: ArticleProps = {
     route: '/ai-engineering',
     title: 'AI Engineering',
-    pics: ['legos.png'],
+    pics: ['legos.jpg'],
     caption:
         'Building deterministic and stochastic software with LangChain, LangGraph, and Ollama.',
     createdDate: '2026-03-28',
