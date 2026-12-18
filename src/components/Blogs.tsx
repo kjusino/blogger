@@ -388,11 +388,11 @@ const Blogs = () => {
     const colors = THEME_COLORS;
     const focusedName = focused ? THEME_NAMES[focused] : undefined;
 
-    // The focused planet's moons, oldest first, for the list at the bottom.
+    // The focused planet's moons, newest first, for the list at the bottom.
     const planetPosts = focused
         ? MOONS.filter((m) => m.themes.includes(focused))
               .map((m) => ({ id: m.id, ...moonInfo[m.id] }))
-              .sort((a, b) => (a.iso ?? '').localeCompare(b.iso ?? ''))
+              .sort((a, b) => (b.iso ?? '').localeCompare(a.iso ?? ''))
         : [];
 
     return (
@@ -516,7 +516,7 @@ const Blogs = () => {
                     ) : null}
                 </div>
 
-                {/* Posts on the focused planet, in chronological order. */}
+                {/* Posts on the focused planet, newest first. */}
                 <div
                     className={`sg-list ${focused ? 'is-visible' : ''}`}
                     aria-hidden={!focused}

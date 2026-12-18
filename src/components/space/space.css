@@ -576,7 +576,7 @@
     }
 }
 
-/* ── Planet post list: the focused planet's moons, oldest first ─────────── */
+/* ── Planet post list: the focused planet's moons, newest first ─────────── */
 .sg-list {
     position: absolute;
     left: 50%;
