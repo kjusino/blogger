@@ -16,7 +16,7 @@
     position: relative;
     flex: 1;
     width: 100%;
-    height: calc(100vh - 70px);
+    height: calc(100vh - 60px);
     min-height: 560px;
     overflow: hidden;
     isolation: isolate;

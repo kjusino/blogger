@@ -391,7 +391,7 @@ const Blogs = () => {
             className="sg-page"
             style={{
                 background: 'var(--bg)',
-                minHeight: 'calc(100vh - 70px)',
+                minHeight: 'calc(100vh - 60px)',
                 display: 'flex',
                 flexDirection: 'column',
                 width: '100%',
