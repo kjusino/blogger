@@ -26,9 +26,8 @@ const introData: ArticleProps = {
             My research is in proof-based software engineering: using Lean, AI,
             theoretical computer science, and pure mathematics to build software
             we can prove is correct. Formal methods is the science of software,
-            and I believe it's what will carry software engineering into its
-            next era, where AI writes more and more of our code and proofs are
-            how we know we can trust it.
+            and it's how we'll keep trusting software once humans aren't the
+            ones writing most of it.
         </p>,
         <p>
             Before grad school, I spent seven years building software at{' '}
