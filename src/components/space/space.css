@@ -549,42 +549,36 @@
     }
 }
 
-/* ── "Whole system" button ── */
-.sg-back {
+/* ── Reset view button (top right, always there) ── */
+.sg-reset {
     position: absolute;
     top: 14px;
-    left: 14px;
+    right: 14px;
     z-index: 2;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 7px 13px;
-    border-radius: 999px;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 50%;
     border: 1px solid var(--sg-card-border);
     background: var(--sg-button-bg);
     color: var(--sg-card-text);
-    font: 600 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    letter-spacing: 0.02em;
     cursor: pointer;
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
-    opacity: 0;
-    transform: translateY(-6px);
-    pointer-events: none;
     transition:
-        opacity 0.25s ease,
-        transform 0.25s ease,
-        border-color 0.2s ease;
+        border-color 0.2s ease,
+        transform 0.3s ease;
 }
-.sg-back.is-visible {
-    opacity: 1;
-    transform: none;
-    pointer-events: auto;
-}
-.sg-back:hover,
-.sg-back:focus-visible {
+.sg-reset:hover,
+.sg-reset:focus-visible {
     border-color: var(--accent);
     outline: none;
+}
+.sg-reset:active {
+    transform: rotate(-90deg);
 }
 
 /* Screen-reader list of every post. */
@@ -614,7 +608,7 @@
     .sg-hint,
     .sg-overlay .sg-node,
     .sg-card,
-    .sg-back {
+    .sg-reset {
         transition: none;
     }
 }
