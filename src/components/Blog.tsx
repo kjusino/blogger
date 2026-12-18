@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import '../blog.css';
 import { Tags } from '../resources/enums/Tags';
 import ThemeBadge from './ThemeBadge';
@@ -33,6 +34,15 @@ function Blog({
     videoSrc?: string;
 }) {
     usePageTracking(route);
+
+    // Keep the tab title in step when navigating between posts in the app.
+    useEffect(() => {
+        const previous = document.title;
+        if (route !== '/') document.title = `${title} | Kenneth Jusino`;
+        return () => {
+            document.title = previous;
+        };
+    }, [route, title]);
 
     const img = require(`../articles/pics/${pics[0]}`);
 

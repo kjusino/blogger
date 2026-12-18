@@ -111,3 +111,32 @@ const xml = [
 fs.mkdirSync(BUILD_DIR, { recursive: true });
 fs.writeFileSync(path.join(BUILD_DIR, 'rss.xml'), xml);
 console.log(`[feed] wrote rss.xml with ${items.length} posts`);
+
+// ── sitemap.xml ──────────────────────────────────────────────────────────────
+// Every public page: the home page, the listing pages, and each non-hidden
+// article (posts and pages like /about and /cv). Posts carry their createdDate.
+const sitemapUrls: { loc: string; lastmod?: string }[] = [
+    { loc: '/' },
+    { loc: '/blogs' },
+    { loc: '/projects' },
+];
+for (const a of loadArticleMeta()) {
+    if (a.hidden || a.route === '/') continue;
+    sitemapUrls.push({ loc: a.route, lastmod: a.createdDate });
+}
+const sitemap = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...sitemapUrls.map((u) =>
+        [
+            '  <url>',
+            `    <loc>${escapeXml(BASE_URL + u.loc)}</loc>`,
+            ...(u.lastmod && /^\d{4}-\d{2}-\d{2}$/.test(u.lastmod) ? [`    <lastmod>${u.lastmod}</lastmod>`] : []),
+            '  </url>',
+        ].join('\n'),
+    ),
+    '</urlset>',
+    '',
+].join('\n');
+fs.writeFileSync(path.join(BUILD_DIR, 'sitemap.xml'), sitemap);
+console.log(`[sitemap] wrote sitemap.xml with ${sitemapUrls.length} urls`);

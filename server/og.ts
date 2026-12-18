@@ -5,6 +5,43 @@ interface OgEntry {
     title: string;
     description: string;
     image: string;
+    createdDate?: string;
+    termName?: string;
+    termDescription?: string;
+}
+
+const AUTHOR = {
+    '@type': 'Person',
+    name: 'Kenneth Jusino',
+    url: 'https://kennethjusino.com',
+    sameAs: ['https://orcid.org/0009-0004-2785-2497', 'https://github.com/kjusino'],
+};
+
+// JSON-LD for a post: a BlogPosting, plus the term it coins (if any).
+function jsonLd(entry: OgEntry, url: string, imageUrl: string): string {
+    const post: Record<string, unknown> = {
+        '@context': 'https://schema.org',
+        '@type': 'BlogPosting',
+        headline: entry.title,
+        description: entry.description,
+        image: imageUrl,
+        url,
+        mainEntityOfPage: url,
+        author: AUTHOR,
+    };
+    if (entry.createdDate) post.datePublished = entry.createdDate;
+    if (entry.termName && entry.termDescription) {
+        post.about = {
+            '@type': 'DefinedTerm',
+            name: entry.termName,
+            description: entry.termDescription,
+            url,
+            creator: AUTHOR,
+        };
+        post.keywords = entry.termName;
+    }
+    // Escape '<' so the JSON can't close the script tag.
+    return `<script type="application/ld+json">${JSON.stringify(post).replace(/</g, '\\u003c')}</script>`;
 }
 
 const BASE_URL = process.env.BASE_URL || 'https://kennethjusino.com';
@@ -30,6 +67,7 @@ export function injectOgTags(buildDir: string): (html: string, reqPath: string) 
         const ogType = entry && reqPath !== '/' ? 'article' : 'website';
 
         const tags = [
+            `<link rel="canonical" href="${escapeAttr(url)}" />`,
             `<meta property="og:type" content="${ogType}" />`,
             `<meta property="og:title" content="${escapeAttr(title)}" />`,
             `<meta property="og:description" content="${escapeAttr(description)}" />`,
@@ -44,8 +82,18 @@ export function injectOgTags(buildDir: string): (html: string, reqPath: string) 
             tags.push(`<meta name="twitter:title" content="${escapeAttr(title)}" />`);
             tags.push(`<meta name="twitter:description" content="${escapeAttr(description)}" />`);
             tags.push(`<meta name="twitter:image" content="${escapeAttr(imageUrl)}" />`);
+            if (reqPath !== '/') tags.push(jsonLd(entry, url, imageUrl));
         }
 
-        return html.replace(HEAD_CLOSE, tags.join('') + HEAD_CLOSE);
+        // Per-page <title> and description, so search results show the post.
+        const pageTitle = entry && reqPath !== '/' ? `${title} | Kenneth Jusino` : title;
+        const withHead = html
+            .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeAttr(pageTitle)}</title>`)
+            .replace(
+                /<meta\s+name="description"\s+content="[^"]*"\s*\/>/,
+                `<meta name="description" content="${escapeAttr(description)}" />`,
+            );
+
+        return withHead.replace(HEAD_CLOSE, tags.join('') + HEAD_CLOSE);
     };
 }

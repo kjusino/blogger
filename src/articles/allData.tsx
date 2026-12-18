@@ -6,6 +6,7 @@ import Resume from './Resume';
 import Rust from './Rust';
 import AiEngineering from './AiEngineering';
 import LeanInToGradSchool from './LeanInToGradSchool';
+import LessIsMore from './LessIsMore';
 
 const allData = [
     Home,
@@ -16,6 +17,7 @@ const allData = [
     Rust,
     AiEngineering,
     LeanInToGradSchool,
+    LessIsMore,
 ];
 
 export default allData;
