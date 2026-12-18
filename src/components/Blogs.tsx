@@ -207,6 +207,7 @@ const THEME_NAMES: Record<string, string> = Object.fromEntries(
 interface MoonInfo {
     title: string;
     date?: string;
+    iso?: string;
     thumb?: string;
     themes: string[];
     route: string;
@@ -241,6 +242,7 @@ const buildMoonInfo = (): Record<string, MoonInfo> => {
         info[moon.id] = {
             title: article?.title ?? moon.label,
             date: formatDate(article?.createdDate),
+            iso: article?.createdDate,
             thumb: loadThumb(article?.ogImage ?? still ?? article?.pics[0]),
             themes: moon.themes,
             route: moon.route,
@@ -386,6 +388,13 @@ const Blogs = () => {
     const colors = THEME_COLORS;
     const focusedName = focused ? THEME_NAMES[focused] : undefined;
 
+    // The focused planet's moons, oldest first, for the list at the bottom.
+    const planetPosts = focused
+        ? MOONS.filter((m) => m.themes.includes(focused))
+              .map((m) => ({ id: m.id, ...moonInfo[m.id] }))
+              .sort((a, b) => (a.iso ?? '').localeCompare(b.iso ?? ''))
+        : [];
+
     return (
         <div
             className="sg-page"
@@ -411,7 +420,9 @@ const Blogs = () => {
             {/* Solar system */}
             <div
                 ref={stageRef}
-                className={`sg-stage is-dark${cinema ? ' is-cinema' : ''}`}
+                className={`sg-stage is-dark${cinema ? ' is-cinema' : ''}${
+                    focused ? ' has-list' : ''
+                }`}
             >
                 {cinema ? (
                     <div ref={hostRef} className="sg-gl-host" />
@@ -501,6 +512,71 @@ const Blogs = () => {
                                     </span>
                                 </div>
                             </div>
+                        </>
+                    ) : null}
+                </div>
+
+                {/* Posts on the focused planet, in chronological order. */}
+                <div
+                    className={`sg-list ${focused ? 'is-visible' : ''}`}
+                    aria-hidden={!focused}
+                >
+                    {focused ? (
+                        <>
+                            <div
+                                className="sg-list-heading"
+                                style={{ color: colors[focused] }}
+                            >
+                                {focusedName}
+                                <span className="sg-list-count">
+                                    {planetPosts.length}{' '}
+                                    {planetPosts.length === 1 ? 'post' : 'posts'}
+                                </span>
+                            </div>
+                            {planetPosts.length === 0 ? (
+                                <p className="sg-list-empty">
+                                    Nothing in orbit yet.
+                                </p>
+                            ) : (
+                                <ol className="sg-list-items">
+                                    {planetPosts.map((p) => (
+                                        <li key={p.id}>
+                                            <a
+                                                href={p.route}
+                                                onClick={(e) => {
+                                                    e.preventDefault();
+                                                    navigate(p.route);
+                                                }}
+                                            >
+                                                <span
+                                                    className="sg-list-thumb"
+                                                    style={{
+                                                        background: `${colors[focused]}33`,
+                                                    }}
+                                                >
+                                                    {p.thumb ? (
+                                                        <img
+                                                            src={p.thumb}
+                                                            alt=""
+                                                            loading="lazy"
+                                                        />
+                                                    ) : null}
+                                                </span>
+                                                <span className="sg-list-text">
+                                                    <span className="sg-list-title">
+                                                        {p.title}
+                                                    </span>
+                                                    {p.date ? (
+                                                        <span className="sg-list-date">
+                                                            {p.date}
+                                                        </span>
+                                                    ) : null}
+                                                </span>
+                                            </a>
+                                        </li>
+                                    ))}
+                                </ol>
+                            )}
                         </>
                     ) : null}
                 </div>
