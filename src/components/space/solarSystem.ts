@@ -42,6 +42,9 @@ export interface SolarSystemOptions {
     moons: MoonDef[];
     colors: { dark: Record<string, string>; light: Record<string, string> };
     isDark: boolean;
+    // Keep the scene in its night look whatever the site theme is; the sun's
+    // label still shows the theme.
+    alwaysNight?: boolean;
     touch: boolean;
     onHover: (moonId: string | null) => void;
     onFocus: (planetId: string | null) => void;
@@ -133,7 +136,8 @@ const deg = (r: number) => (r * 180) / Math.PI;
 
 export const createSolarSystem = (opts: SolarSystemOptions): SolarSystem => {
     const { stage, canvas, svg: svgEl, card } = opts;
-    let isDark = opts.isDark;
+    let isDark = opts.alwaysNight ? true : opts.isDark;
+    let siteDark = opts.isDark;
     let night = isDark ? 1 : 0;
     const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     let reduced = reducedQuery.matches;
@@ -847,8 +851,8 @@ export const createSolarSystem = (opts: SolarSystemOptions): SolarSystem => {
     // ── Theme ──────────────────────────────────────────────────────────────
 
     const applyThemeText = () => {
-        sunLabel.text(`Kenneth ${isDark ? '☀️' : '🌙'}`);
-        const action = `Switch to ${isDark ? 'light' : 'dark'} mode`;
+        sunLabel.text(`Kenneth ${siteDark ? '☀️' : '🌙'}`);
+        const action = `Switch to ${siteDark ? 'light' : 'dark'} mode`;
         sunTitle.text(action);
         sunBody.attr('aria-label', `Kenneth: ${action.toLowerCase()}`);
     };
@@ -1049,10 +1053,11 @@ export const createSolarSystem = (opts: SolarSystemOptions): SolarSystem => {
 
     return {
         setDark(dark: boolean) {
-            if (dark === isDark) return;
+            siteDark = dark;
+            applyThemeText();
+            if (opts.alwaysNight || dark === isDark) return;
             isDark = dark;
             themed.forEach((apply) => apply(!reduced));
-            applyThemeText();
         },
         focusPlanet(id: string | null) {
             setFocus(id ? planetById.get(id) ?? null : null);

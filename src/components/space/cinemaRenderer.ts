@@ -52,7 +52,6 @@ export interface RenderBody {
 export interface RenderFrame {
     time: number; // seconds, for surface motion
     clock: number; // seconds, for film grain
-    night: number; // 1 = dark theme, 0 = light theme
     fade: number; // 0..1 fade from black
     camera: RenderCamera;
     bodies: RenderBody[];
@@ -414,7 +413,6 @@ export const createCinemaRenderer = (
     const render = (frame: RenderFrame) => {
         if (!scene || gl.isContextLost()) return;
         const aspect = pw / ph;
-        const night = frame.night;
         const cam = frame.camera;
 
         // 1. Sky
@@ -424,7 +422,6 @@ export const createCinemaRenderer = (
         setSky(pSky, frame, aspect);
         bindTex(0, plateA.tex, pSky.uniforms.uPlateA);
         bindTex(1, plateB.tex, pSky.uniforms.uPlateB);
-        gl.uniform1f(pSky.uniforms.uNight, night);
         gl.uniform2f(
             pSky.uniforms.uSun,
             ((frame.sunScreen[0] / cssW) * 2 - 1) * aspect,
@@ -435,23 +432,19 @@ export const createCinemaRenderer = (
 
         // 2. Stars
         gl.enable(gl.BLEND);
-        if (night > 0.02) {
-            gl.blendFunc(gl.ONE, gl.ONE);
-            gl.useProgram(pStar.program);
-            setSky(pStar, frame, aspect);
-            bindTex(0, plateA.tex, pStar.uniforms.uPlateA);
-            gl.uniform1f(pStar.uniforms.uDpr, ratio);
-            gl.uniform1f(pStar.uniforms.uNight, night);
-            gl.bindVertexArray(starVao);
-            gl.drawArrays(gl.POINTS, 0, starCount);
-        }
+        gl.blendFunc(gl.ONE, gl.ONE);
+        gl.useProgram(pStar.program);
+        setSky(pStar, frame, aspect);
+        bindTex(0, plateA.tex, pStar.uniforms.uPlateA);
+        gl.uniform1f(pStar.uniforms.uDpr, ratio);
+        gl.bindVertexArray(starVao);
+        gl.drawArrays(gl.POINTS, 0, starCount);
 
         // 3. Orbit guides
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         if (frame.lineVertices > 0) {
             gl.useProgram(pLine.program);
             gl.uniform2f(pLine.uniforms.uRes, cssW, cssH);
-            gl.uniform1f(pLine.uniforms.uOver, 1 - night);
             gl.bindVertexArray(lineVao);
             gl.bindBuffer(gl.ARRAY_BUFFER, lineBuffer);
             const used = frame.lines.subarray(0, frame.lineVertices * LINE_STRIDE);
@@ -474,13 +467,10 @@ export const createCinemaRenderer = (
         gl.uniform1f(ub.uTanY, cam.tanY);
         gl.uniform1f(ub.uAspect, aspect);
         gl.uniform1f(ub.uTime, frame.time);
-        gl.uniform1f(ub.uNight, night);
-        const day = 1 - night;
-        // Sunlight, and what fills the shadows: starlight at night, sky by day.
-        gl.uniform3f(ub.uSunCol, 1.5 + 0.7 * day, 1.4 + 0.6 * day, 1.24 + 0.4 * day);
-        gl.uniform3f(ub.uAmbient, 0.02 + 0.045 * day, 0.023 + 0.07 * day, 0.034 + 0.1 * day);
-        gl.uniform4f(ub.uAerial, 0.8, 0.72, 0.74, 0.07 * day);
-        gl.uniform3f(ub.uFade, 0.004 + 0.6 * day, 0.005 + 0.55 * day, 0.009 + 0.6 * day);
+        // Sunlight, the faint fill in the shadows, and what dimmed bodies fade to.
+        gl.uniform3f(ub.uSunCol, 1.5, 1.4, 1.24);
+        gl.uniform3f(ub.uAmbient, 0.02, 0.023, 0.034);
+        gl.uniform3f(ub.uFade, 0.004, 0.005, 0.009);
         bindTex(0, monoTex, ub.uMono);
         frame.bodies.sort((a, b) => b.depth - a.depth);
         for (let i = 0; i < frame.bodies.length; i++) {
@@ -539,13 +529,12 @@ export const createCinemaRenderer = (
         gl.uniform2f(uf.uRes, pw, ph);
         gl.uniform2f(uf.uSunUv, frame.sunScreen[0] / cssW, 1 - frame.sunScreen[1] / cssH);
         gl.uniform1f(uf.uAspect, aspect);
-        gl.uniform1f(uf.uNight, night);
         gl.uniform1f(uf.uTime, frame.clock);
-        gl.uniform1f(uf.uExposure, 1.0 + 0.04 * day);
+        gl.uniform1f(uf.uExposure, 1);
         gl.uniform1f(uf.uFade, frame.fade);
-        gl.uniform1f(uf.uBloomK, (0.3 - 0.14 * day) / down.length);
-        gl.uniform1f(uf.uStreakK, 1 - 0.4 * day);
-        gl.uniform1f(uf.uGrain, 0.038 - 0.012 * day);
+        gl.uniform1f(uf.uBloomK, 0.3 / down.length);
+        gl.uniform1f(uf.uStreakK, 1);
+        gl.uniform1f(uf.uGrain, 0.038);
         gl.uniform1f(uf.uFlare, 1);
         gl.uniform1f(uf.uSunR, frame.sunScreenRadius / cssH);
         drawQuad();

@@ -20,6 +20,9 @@ import './space/space.css';
 //
 // The scene is drawn in WebGL2 (./space/cinemaScene.ts). Browsers without it
 // get the 2D SVG version; add ?graph=2d to the address to see that one.
+//
+// Space looks the same whatever the site theme is: this page is always dark.
+// The sun still switches the theme for the rest of the site.
 
 interface GraphNode {
     id: string;
@@ -47,14 +50,6 @@ const THEME_COLORS: Record<string, string> = {
     cs: '#f59e0b', // amber
     physics: '#4ade80', // green
     culture: '#22d3ee', // blue
-};
-
-// Deeper versions of the same hues for the light-mode dusk sky.
-const THEME_COLORS_DUSK: Record<string, string> = {
-    math: '#e11d48',
-    cs: '#d97706',
-    physics: '#16a34a',
-    culture: '#0891b2',
 };
 
 // Planets from the sun outwards. Themes that share posts sit next to each
@@ -317,7 +312,6 @@ const Blogs = () => {
             card,
             planets: PLANETS,
             moons: MOONS,
-            colors: { dark: THEME_COLORS, light: THEME_COLORS_DUSK },
             isDark: isDarkRef.current,
             touch,
             onHover: (id: string | null) => {
@@ -339,6 +333,7 @@ const Blogs = () => {
                     if (cancelled) return;
                     engine = createCinemaSystem({
                         ...shared,
+                        colors: THEME_COLORS,
                         isDark: isDarkRef.current,
                         host,
                         onLost: () => setCinema(false),
@@ -353,7 +348,13 @@ const Blogs = () => {
             const canvas = canvasRef.current;
             const svg = svgRef.current;
             if (!canvas || !svg) return;
-            engine = createSolarSystem({ ...shared, canvas, svg });
+            engine = createSolarSystem({
+                ...shared,
+                colors: { dark: THEME_COLORS, light: THEME_COLORS },
+                alwaysNight: true,
+                canvas,
+                svg,
+            });
             engineRef.current = engine;
         }
         return () => {
@@ -371,11 +372,12 @@ const Blogs = () => {
     }, [isDark]);
 
     const info = shown ? moonInfo[shown] : undefined;
-    const colors = isDark ? THEME_COLORS : THEME_COLORS_DUSK;
+    const colors = THEME_COLORS;
     const focusedName = focused ? THEME_NAMES[focused] : undefined;
 
     return (
         <div
+            className="sg-page"
             style={{
                 background: 'var(--bg)',
                 minHeight: 'calc(100vh - 70px)',
@@ -435,9 +437,7 @@ const Blogs = () => {
             {/* Solar system */}
             <div
                 ref={stageRef}
-                className={`sg-stage ${isDark ? 'is-dark' : 'is-light'}${
-                    cinema ? ' is-cinema' : ''
-                }`}
+                className={`sg-stage is-dark${cinema ? ' is-cinema' : ''}`}
             >
                 {cinema ? (
                     <div ref={hostRef} className="sg-gl-host" />
@@ -445,10 +445,6 @@ const Blogs = () => {
                     <>
                         <div
                             className="sg-sky sg-sky-night"
-                            aria-hidden="true"
-                        />
-                        <div
-                            className="sg-sky sg-sky-dusk"
                             aria-hidden="true"
                         />
                         <canvas ref={canvasRef} aria-hidden="true" />

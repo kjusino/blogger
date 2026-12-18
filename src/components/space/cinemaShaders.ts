@@ -146,7 +146,6 @@ export const SKY_FS = `${HEAD}
 in vec2 vUv;
 uniform sampler2D uPlateA;
 uniform sampler2D uPlateB;
-uniform float uNight;
 uniform vec2 uSun;      // sun position, in aspect-corrected screen units
 uniform float uSunSize; // sun radius in the same units
 ${SKY_MAP}
@@ -157,28 +156,11 @@ void main(){
     vec4 B = texture(uPlateB, plateUv(uSkyOff * 1.9 + sc * layerScale(1.9)));
     float ds = length(sc - uSun) / max(uSunSize, 1e-4);
 
-    // Night: deep space, with sunlight catching the nearer dust.
-    vec3 night = A.rgb * (1. - B.a) + B.rgb;
+    // Deep space, with sunlight catching the nearer dust.
+    vec3 col = A.rgb * (1. - B.a) + B.rgb;
     float shaft = 1. / (1. + ds * ds * .020);
-    night += vec3(1., .58, .26) * shaft * (.005 + .014 * B.a);
-
-    // Day: the system seen through bright, sunlit haze. Overexposed and warm
-    // around the sun, falling off to dusty blue, with the same dust clouds
-    // now reading as shadowed billows.
-    float g1 = 1. / (1. + ds * ds * .045);
-    float g2 = 1. / (1. + ds * ds * .011);
-    float far = clamp(length(sc) * .5, 0., 1.);
-    vec3 edge = mix(vec3(.13, .27, .66), vec3(.03, .085, .30), far);
-    vec3 day = mix(edge, vec3(.74, .30, .21), smoothstep(.05, .46, g2));
-    day = mix(day, vec3(.98, .44, .13), smoothstep(.30, .85, g2));
-    day = mix(day, vec3(1.2, .75, .35), pow(g1, 1.4));
-    day += vec3(.9, .55, .22) * pow(1. / (1. + ds * ds * .22), 1.5);
-    float wisp = clamp(dot(B.rgb, vec3(40.)), 0., 1.);
-    day *= 1. - .62 * B.a * (1. - .55 * g1);
-    day *= 1. - .20 * smoothstep(.0, .6, A.a) * (1. - g1);
-    day += vec3(1., .86, .70) * wisp * .22 * (.3 + g2);
-
-    o = vec4(mix(day, night, uNight), 1.);
+    col += vec3(1., .58, .26) * shaft * (.005 + .014 * B.a);
+    o = vec4(col, 1.);
 }`;
 
 // ── Stars ────────────────────────────────────────────────────────────────────
@@ -187,7 +169,6 @@ in vec3 aStar;  // plate x, plate y, depth
 in vec4 aLight; // rgb colour, flux
 uniform sampler2D uPlateA;
 uniform float uDpr;
-uniform float uNight;
 ${SKY_MAP}
 out vec3 vCol;
 void main(){
@@ -200,8 +181,7 @@ void main(){
     // Faint stars stay small; bright ones spread a little and go HDR.
     float size = 1.25 + 1.5 * smoothstep(.3, 6., flux);
     gl_PointSize = max(2., size * uDpr * 1.6);
-    float day = (1. - uNight);
-    vCol = aLight.rgb * min(flux, 9.) * uNight * uNight * (1. - day);
+    vCol = aLight.rgb * min(flux, 9.);
 }`;
 
 export const STAR_FS = `${HEAD}
@@ -231,7 +211,6 @@ void main(){
 export const LINE_FS = `${HEAD}
 in vec4 vCol;
 in vec4 vLine;
-uniform float uOver; // 0 = additive light (night), 1 = ink over a bright sky
 out vec4 o;
 void main(){
     float a = clamp(vLine.y + .5 - abs(vLine.x), 0., 1.);
@@ -240,7 +219,8 @@ void main(){
         a *= smoothstep(0., .08, f) * smoothstep(.42, .34, f);
     }
     a *= vCol.a;
-    o = vec4(vCol.rgb * a, a * uOver);
+    // Additive: the guides are faint light, never ink.
+    o = vec4(vCol.rgb * a, 0.);
 }`;
 
 // ── Bodies: the sun, planets and moons as ray-traced spheres ────────────────
@@ -261,8 +241,7 @@ export const BODY_FS = `${HEAD}
 in vec3 vRay;
 uniform vec3 uCam, uCenter, uRight, uUp;
 uniform vec3 uAxis, uColA, uColB, uFade, uAmbient, uSunCol, uRingN;
-uniform vec4 uAerial;
-uniform float uRadius, uPx, uTime, uSpin, uSeed, uDim, uNight, uHover, uOct, uMargin;
+uniform float uRadius, uPx, uTime, uSpin, uSeed, uDim, uHover, uOct, uMargin;
 uniform int uType; // 0 sun, 1 rock, 2 gas giant, 3 ringed giant, 4 ocean world, 5 moon
 uniform sampler2D uMono;
 out vec4 o;
@@ -438,12 +417,11 @@ void main(){
         I *= 1. - .55 * spots;
         float ld = 1. - .80 * (1. - pow(mu, .62));
         vec3 col = mix(vec3(1., .13, .005), vec3(1., .60, .19), pow(mu, .75));
-        col = mix(mix(vec3(1., .42, .08), vec3(1., .74, .34), pow(mu, .7)), col, uNight);
         // The monogram, burned into the photosphere like a cooler region.
         vec2 q = vec2(dot(n, uRight), dot(n, uUp)) / .64 * .5 + .5;
         float mono = texture(uMono, q).r * step(0., min(min(q.x, q.y), min(1. - q.x, 1. - q.y)));
-        vec3 disc = col * I * ld * mix(2.1, 4.6, 1. - uNight) * (1. + .7 * pow(mu, 3.));
-        disc = mix(disc, vec3(1., .13, .01) * (.34 + .16 * big) * ld * mix(1.5, 1., uNight), mono * .9);
+        vec3 disc = col * I * ld * 2.1 * (1. + .7 * pow(mu, 3.));
+        disc = mix(disc, vec3(1., .13, .01) * (.34 + .16 * big) * ld, mono * .9);
 
         // Corona: thin streamers that fall off fast.
         vec2 vq = vec2(dot(oc + rd * (-b), uRight), dot(oc + rd * (-b), uUp));
@@ -455,7 +433,6 @@ void main(){
         float edge = smoothstep(uMargin, uMargin * .55, rr);
         vec3 corona = vec3(1., .50, .17) * fall * (.60 + .6 * st + .18 * st2) * 1.6 * edge;
         corona += vec3(1., .62, .26) * exp(-(rr - 1.) * 14.) * 2.2;
-        corona *= mix(.9, 1., uNight);
 
         vec3 outc = disc * cov + max(corona, 0.) * (1. - cov);
         o = vec4(outc * (1. + .12 * uHover), cov);
@@ -493,7 +470,7 @@ void main(){
     vec3 col = f.albedo * (sun + uAmbient);
     col += uSunCol * spec;
     col += atmo * fres * day * f.atmoK * (1.2 + 2.5 * back);
-    col += f.emit * (uType == 5 ? 1. : (1. - smoothstep(-.22, .02, ndl)) * uNight);
+    col += f.emit * (uType == 5 ? 1. : 1. - smoothstep(-.22, .02, ndl));
     col *= mix(1., .55 + .45 * pow(nv, .35), .6);
 
     // Air glowing beyond the limb.
@@ -540,7 +517,6 @@ void main(){
     }
 
     vec3 rgb = body.rgb + glow;
-    rgb = mix(rgb, uAerial.rgb * body.a, uAerial.a);
     rgb *= 1. + .30 * uHover;
     rgb = mix(uFade * body.a, rgb, uDim);
     o = vec4(rgb, body.a);
@@ -592,7 +568,7 @@ uniform sampler2D uScene;
 uniform sampler2D uBloom;
 uniform vec2 uRes;
 uniform vec2 uSunUv;
-uniform float uAspect, uNight, uTime, uExposure, uFade, uBloomK, uStreakK, uGrain, uFlare, uSunR;
+uniform float uAspect, uTime, uExposure, uFade, uBloomK, uStreakK, uGrain, uFlare, uSunR;
 out vec4 o;
 float hash12(vec2 p){
     vec3 p3 = fract(vec3(p.xyx) * .1031);
@@ -645,7 +621,7 @@ void main(){
     col *= uExposure;
     // Vignette.
     float v = smoothstep(.25, 1.25, r2 * 1.5);
-    col *= 1. - v * mix(.30, .62, uNight);
+    col *= 1. - v * .62;
 
     col = aces(col / .6);
     col = pow(col, vec3(1. / 2.2));

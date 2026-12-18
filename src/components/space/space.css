@@ -2,6 +2,16 @@
    Styles for the knowledge-graph stage (src/components/space/solarSystem.ts).
    Colors that depend on a planet are set from JS; everything else is here. */
 
+/* The page is always dark, in both site themes: space looks the same. These
+   are the dark theme's values for the variables the header uses. */
+.sg-page {
+    --bg: #0d0d0d;
+    --text-bright: #f0f0f0;
+    --text-muted: #888888;
+    --border-subtle: #1e1e1e;
+    color-scheme: dark;
+}
+
 .sg-stage {
     position: relative;
     flex: 1;
@@ -274,10 +284,6 @@
 /* ── Cinematic (WebGL) scene: canvas + a layer of labels and hit targets ── */
 .sg-stage.is-cinema {
     background: #020308;
-}
-.sg-stage.is-cinema.is-light {
-    --sg-label: rgba(22, 20, 52, 0.9);
-    --sg-halo: rgba(255, 250, 244, 0.75);
 }
 .sg-gl-host {
     position: absolute;

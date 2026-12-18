@@ -27,8 +27,8 @@ export interface CinemaOptions {
     card: HTMLDivElement;
     planets: PlanetDef[]; // in orbit order, innermost first
     moons: MoonDef[];
-    colors: { dark: Record<string, string>; light: Record<string, string> };
-    isDark: boolean;
+    colors: Record<string, string>;
+    isDark: boolean; // the site theme: only the sun's label shows it
     touch: boolean;
     onHover: (moonId: string | null) => void;
     onFocus: (planetId: string | null) => void;
@@ -173,18 +173,16 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
     host.appendChild(canvas);
     host.appendChild(overlay);
 
+    // The scene is deep space in both site themes. The sun still toggles the
+    // theme for the rest of the site; its label shows which one is on.
     let isDark = opts.isDark;
-    let night = isDark ? 1 : 0;
     const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     let reduced = reducedQuery.matches;
 
-    const hex = (theme: string, dark = isDark) =>
-        (dark ? opts.colors.dark : opts.colors.light)[theme] ?? '#888888';
+    const hex = (theme: string) => opts.colors[theme] ?? '#888888';
     const linDark: Record<string, Vec3> = {};
-    const linLight: Record<string, Vec3> = {};
     opts.planets.forEach((p) => {
-        linDark[p.id] = hexToLinear(hex(p.id, true));
-        linLight[p.id] = hexToLinear(hex(p.id, false));
+        linDark[p.id] = hexToLinear(hex(p.id));
     });
 
     // ── DOM nodes: hit target + label for every body ────────────────────────
@@ -752,13 +750,11 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
         const action = `Switch to ${isDark ? 'light' : 'dark'} mode`;
         sunNode.el.title = action;
         sunNode.el.setAttribute('aria-label', `Kenneth: ${action.toLowerCase()}`);
-        planets.forEach((p) => {
-            p.node.tag.style.color = isDark
-                ? d3.color(hex(p.def.id))?.brighter(0.35).formatHex() ?? ''
-                : d3.color(hex(p.def.id))?.darker(1.1).formatHex() ?? '';
-        });
     };
     applyTheme();
+    planets.forEach((p) => {
+        p.node.tag.style.color = d3.color(hex(p.def.id))?.brighter(0.35).formatHex() ?? '';
+    });
 
     // ── Guide lines: orbits, trails, lanes, tethers ────────────────────────
 
@@ -856,14 +852,8 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
 
     const buildLines = () => {
         lineVerts = 0;
-        const day = 1 - night;
-        const mixc = (id: string): Vec3 => {
-            const a = linDark[id];
-            const b = linLight[id];
-            // Ink by day: the deeper hue, darkened.
-            return [a[0] * night + b[0] * 0.5 * day, a[1] * night + b[1] * 0.5 * day, a[2] * night + b[2] * 0.5 * day];
-        };
-        const base = 0.085 * night + 0.26 * day;
+        const mixc = (id: string): Vec3 => linDark[id];
+        const base = 0.085;
         const hw = 0.55;
         planets.forEach((planet) => {
             const c = mixc(planet.def.id);
@@ -905,7 +895,7 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
                         py[i] = q.y;
                         pl[i] = along;
                         // Fade out at both ends so it never touches the bodies.
-                        pa[i] = lit * moon.dim * smooth(0, 0.12, t) * smooth(1, 0.9, t) * (night * 1.3 + day * 1.5);
+                        pa[i] = lit * moon.dim * smooth(0, 0.12, t) * smooth(1, 0.9, t) * 1.3;
                     }
                     ribbon(n + 1, mixc(planet.def.id), 0.5, 7, 0);
                 });
@@ -1144,8 +1134,6 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
         timeScale += (target - timeScale) * (1 - Math.exp(-dt * (reduced ? 60 : 5)));
         if (timeScale < 0.001 && target === 0) timeScale = 0;
         simTime += dt * timeScale;
-        night = reduced ? (isDark ? 1 : 0) : night + ((isDark ? 1 : 0) - night) * (1 - Math.exp(-dt * 2.4));
-        if (Math.abs(night - (isDark ? 1 : 0)) < 0.002) night = isDark ? 1 : 0;
         intro = Math.min(1, intro + dt / 2.6);
 
         place();
@@ -1169,7 +1157,6 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
         renderer.render({
             time: clock,
             clock,
-            night,
             fade: smooth(0, 0.55, intro),
             camera: cam,
             bodies,
