@@ -1,17 +1,31 @@
-import { useEffect, useRef } from 'react';
-import * as d3 from 'd3';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext';
+import allData from '../articles/allData';
+import {
+    createSolarSystem,
+    MoonDef,
+    PlanetDef,
+    SolarSystem,
+} from './space/solarSystem';
+import './space/space.css';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
-interface GraphNode extends d3.SimulationNodeDatum {
+// The graph is drawn as a solar system (see ./space/solarSystem.ts): Kenneth
+// is the sun, theme nodes are planets, and post nodes are moons of the
+// theme(s) that RAW_LINKS connect them to. A post linked to two themes rides a
+// shared lane between both planets. scripts/check-graph.ts reads NODES and
+// RAW_LINKS from this file, so every post keeps `id` and `route` together.
+
+interface GraphNode {
     id: string;
     label: string;
     type: 'root' | 'theme' | 'post';
     route?: string;
     theme?: string;
-    // Canonical-ordered theme keys for a post node. A single entry renders a
-    // solid disc; multiple entries render equal pie wedges.
+    // Canonical-ordered theme keys for a post node (informational; the moon's
+    // planets come from RAW_LINKS).
     themes?: string[];
     color: string;
     r: number;
@@ -31,6 +45,19 @@ const THEME_COLORS: Record<string, string> = {
     physics: '#4ade80', // green
     culture: '#22d3ee', // blue
 };
+
+// Deeper versions of the same hues for the light-mode dusk sky.
+const THEME_COLORS_DUSK: Record<string, string> = {
+    math: '#e11d48',
+    cs: '#d97706',
+    physics: '#16a34a',
+    culture: '#0891b2',
+};
+
+// Planets from the sun outwards. Themes that share posts sit next to each
+// other so their shared lane runs between them.
+const ORBIT_ORDER = ['math', 'cs', 'culture', 'physics'];
+const RINGED_PLANETS = new Set(['physics']);
 
 const NODES: GraphNode[] = [
     // Root
@@ -138,359 +165,164 @@ const RAW_LINKS: RawLink[] = [
     { source: 'culture', target: 'about' },
 ];
 
+// ── Derived solar-system data ────────────────────────────────────────────────
+
+const themeIds = new Set(
+    NODES.filter((n) => n.type === 'theme').map((n) => n.id),
+);
+
+const PLANETS: PlanetDef[] = ORBIT_ORDER.map((id) =>
+    NODES.find((n) => n.id === id),
+)
+    .concat(
+        NODES.filter(
+            (n) => n.type === 'theme' && !ORBIT_ORDER.includes(n.id),
+        ),
+    )
+    .filter((n): n is GraphNode => !!n)
+    .map((n) => ({
+        id: n.id,
+        label: n.label,
+        labelLines: n.labelLines ?? [n.label.toUpperCase()],
+        ringed: RINGED_PLANETS.has(n.id),
+    }));
+
+const planetOrder = PLANETS.map((p) => p.id);
+
+const MOONS: MoonDef[] = NODES.filter(
+    (n) => n.type === 'post' && n.route,
+).map((n) => {
+    const linked = RAW_LINKS.filter(
+        (l) => l.target === n.id && themeIds.has(l.source),
+    ).map((l) => l.source);
+    const themes = (linked.length ? linked : [n.theme ?? 'cs']).sort(
+        (a, b) => planetOrder.indexOf(a) - planetOrder.indexOf(b),
+    );
+    return { id: n.id, label: n.label, route: n.route as string, themes };
+});
+
+const THEME_NAMES: Record<string, string> = Object.fromEntries(
+    NODES.filter((n) => n.type === 'theme').map((n) => [n.id, n.label]),
+);
+
+// Card details (full title, date, thumbnail) come from the article data.
+interface MoonInfo {
+    title: string;
+    date?: string;
+    thumb?: string;
+    themes: string[];
+    route: string;
+}
+
+const loadThumb = (file?: string): string | undefined => {
+    if (!file) return undefined;
+    try {
+        const mod = require(`../articles/pics/${file}`);
+        return typeof mod === 'string' ? mod : mod?.default;
+    } catch {
+        return undefined;
+    }
+};
+
+const formatDate = (iso?: string) => {
+    if (!iso) return undefined;
+    const [y, m, d] = iso.split('-').map(Number);
+    if (!y || !m || !d) return undefined;
+    return new Date(y, m - 1, d).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+    });
+};
+
+const buildMoonInfo = (): Record<string, MoonInfo> => {
+    const info: Record<string, MoonInfo> = {};
+    MOONS.forEach((moon) => {
+        const article = allData.find((a) => a.route === moon.route);
+        const still = article?.pics.find((p) => !p.endsWith('.gif'));
+        info[moon.id] = {
+            title: article?.title ?? moon.label,
+            date: formatDate(article?.createdDate),
+            thumb: loadThumb(article?.ogImage ?? still ?? article?.pics[0]),
+            themes: moon.themes,
+            route: moon.route,
+        };
+    });
+    return info;
+};
+
 // ── Component ────────────────────────────────────────────────────────────────
 
+const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+
 const Blogs = () => {
+    const stageRef = useRef<HTMLDivElement>(null);
+    const canvasRef = useRef<HTMLCanvasElement>(null);
     const svgRef = useRef<SVGSVGElement>(null);
+    const cardRef = useRef<HTMLDivElement>(null);
+    const engineRef = useRef<SolarSystem | null>(null);
+
     const { isDark, toggleTheme } = useTheme();
+    const navigate = useNavigate();
+
+    const [hovered, setHovered] = useState<string | null>(null);
+    const [shown, setShown] = useState<string | null>(null);
+    const [focused, setFocused] = useState<string | null>(null);
+    const [loadedThumb, setLoadedThumb] = useState<string | null>(null);
+
+    const moonInfo = useMemo(buildMoonInfo, []);
+    const touch = useMemo(
+        () =>
+            typeof window !== 'undefined' &&
+            window.matchMedia('(hover: none)').matches,
+        [],
+    );
+
+    // Latest values for the engine's callbacks without rebuilding it.
+    const isDarkRef = useRef(isDark);
+    const callbacks = useRef({ toggleTheme, navigate });
+    callbacks.current = { toggleTheme, navigate };
 
     useEffect(() => {
-        if (!svgRef.current) return;
+        const stage = stageRef.current;
+        const canvas = canvasRef.current;
+        const svg = svgRef.current;
+        const card = cardRef.current;
+        if (!stage || !canvas || !svg || !card) return;
 
-        // Theme-derived colors for D3 (SVG attrs don't support CSS vars)
-        const linkColor = isDark ? '#2c2c2c' : '#d0d0d0';
-        const rootCircleFill = isDark ? '#ffffff' : '#1a1a1a';
-        const kInitialsFill = isDark ? '#0d0d0d' : '#f8f8f5';
-        const kennethLabelFill = isDark ? '#e8e8e8' : '#1a1a1a';
-        const postLabelFill = isDark ? '#888888' : '#555555';
-        const themeIcon = isDark ? '☀️' : '🌙';
-
-        const svgEl = svgRef.current;
-        const width = window.innerWidth;
-        const height = window.innerHeight - 140;
-
-        // Clone data so simulation can mutate freely
-        const nodes: GraphNode[] = NODES.map((n) => ({ ...n }));
-        const links: d3.SimulationLinkDatum<GraphNode>[] = RAW_LINKS.map(
-            (l) => ({
-                ...l,
-            }),
-        );
-
-        // ── SVG setup ──────────────────────────────────────────────────────
-        const svg = d3.select(svgEl);
-        svg.selectAll('*').remove();
-
-        // Glow filter
-        const defs = svg.append('defs');
-        const glowFilter = defs.append('filter').attr('id', 'glow');
-        glowFilter
-            .append('feGaussianBlur')
-            .attr('stdDeviation', '4')
-            .attr('result', 'coloredBlur');
-        const feMerge = glowFilter.append('feMerge');
-        feMerge.append('feMergeNode').attr('in', 'coloredBlur');
-        feMerge.append('feMergeNode').attr('in', 'SourceGraphic');
-
-        // Zoom container
-        const g = svg.append('g');
-
-        svg.call(
-            d3
-                .zoom<SVGSVGElement, unknown>()
-                .scaleExtent([0.25, 4])
-                .on('zoom', (event) => {
-                    g.attr('transform', event.transform);
-                }),
-        );
-
-        // ── Force simulation ───────────────────────────────────────────────
-        const simulation = d3
-            .forceSimulation<GraphNode>(nodes)
-            .force(
-                'link',
-                d3
-                    .forceLink<GraphNode, d3.SimulationLinkDatum<GraphNode>>(
-                        links,
-                    )
-                    .id((d) => d.id)
-                    .distance((l) => {
-                        const s = l.source as GraphNode;
-                        const t = l.target as GraphNode;
-                        if (s.type === 'root' || t.type === 'root') return 160;
-                        if (s.type === 'theme' || t.type === 'theme')
-                            return 110;
-                        return 80;
-                    })
-                    .strength(0.7),
-            )
-            .force(
-                'charge',
-                d3.forceManyBody<GraphNode>().strength((d) => {
-                    if (d.type === 'root') return -700;
-                    if (d.type === 'theme') return -250;
-                    return -100;
-                }),
-            )
-            .force('center', d3.forceCenter(width / 2, height / 2))
-            .force(
-                'collision',
-                d3.forceCollide<GraphNode>().radius((d) => d.r + 24),
-            );
-
-        // ── Links ──────────────────────────────────────────────────────────
-        const linkSel = g
-            .append('g')
-            .selectAll<
-                SVGLineElement,
-                d3.SimulationLinkDatum<GraphNode>
-            >('line')
-            .data(links)
-            .join('line')
-            .attr('stroke', linkColor)
-            .attr('stroke-width', 1.5)
-            .attr('stroke-opacity', 0.9);
-
-        // ── Node groups ────────────────────────────────────────────────────
-        const nodeGroup = g
-            .append('g')
-            .selectAll<SVGGElement, GraphNode>('g')
-            .data(nodes)
-            .join('g')
-            .attr('cursor', (d) =>
-                d.type === 'post' || d.type === 'root' ? 'pointer' : 'default',
-            )
-            .call(
-                d3
-                    .drag<SVGGElement, GraphNode>()
-                    .on('start', (event, d) => {
-                        if (!event.active)
-                            simulation.alphaTarget(0.3).restart();
-                        d.fx = d.x;
-                        d.fy = d.y;
-                    })
-                    .on('drag', (event, d) => {
-                        d.fx = event.x;
-                        d.fy = event.y;
-                    })
-                    .on('end', (event, d) => {
-                        if (!event.active) simulation.alphaTarget(0);
-                        d.fx = null;
-                        d.fy = null;
-                    }),
-            );
-
-        // Visual wrapper — scaled on hover. The outer group keeps the
-        // simulation's translate; this inner group owns the shape so hover
-        // scaling and translation never fight over the transform attribute.
-        const visual = nodeGroup.append('g').attr('class', 'visual');
-
-        // Root & theme nodes: a single circle.
-        visual
-            .filter((d) => d.type !== 'post')
-            .append('circle')
-            .attr('r', (d) => d.r)
-            .attr('fill', (d) => {
-                if (d.type === 'root') return rootCircleFill;
-                return d.color + '1a'; // theme: 10% opacity fill
-            })
-            .attr('stroke', (d) => (d.type === 'root' ? 'none' : d.color))
-            .attr('stroke-width', (d) => (d.type === 'theme' ? 2 : 1.5));
-
-        // Post nodes: pie wedges, one slice per theme. A single theme draws a
-        // full disc; multiple themes each keep their own color side by side.
-        visual
-            .filter((d) => d.type === 'post')
-            .each(function (this: SVGGElement, d) {
-                const themes = d.themes ?? (d.theme ? [d.theme] : ['cs']);
-                const slice = (2 * Math.PI) / themes.length;
-                const arc = d3
-                    .arc<{ startAngle: number; endAngle: number }>()
-                    .innerRadius(0)
-                    .outerRadius(d.r);
-                const wedges = themes.map((t, i) => ({
-                    theme: t,
-                    startAngle: i * slice,
-                    endAngle: (i + 1) * slice,
-                }));
-                d3.select<SVGGElement, GraphNode>(this)
-                    .selectAll<SVGPathElement, (typeof wedges)[number]>('path')
-                    .data(wedges)
-                    .join('path')
-                    .attr('d', (w) => arc(w) ?? '')
-                    .attr('fill', (w) => THEME_COLORS[w.theme] ?? '#888888')
-                    .attr('stroke', kInitialsFill)
-                    .attr('stroke-width', themes.length > 1 ? 1 : 0);
-            });
-
-        // Initials inside Kenneth node
-        nodeGroup
-            .filter((d) => d.type === 'root')
-            .append('text')
-            .attr('text-anchor', 'middle')
-            .attr('dominant-baseline', 'central')
-            .attr('fill', kInitialsFill)
-            .attr('font-size', '14px')
-            .attr('font-weight', '700')
-            .attr(
-                'font-family',
-                "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-            )
-            .attr('pointer-events', 'none')
-            .text('KJ');
-
-        // Labels
-        nodeGroup.each(function (d) {
-            const grp = d3.select<SVGGElement, GraphNode>(this);
-
-            if (d.type === 'root') {
-                // "Kenneth ☀️/🌙" below circle
-                grp.append('text')
-                    .attr('text-anchor', 'middle')
-                    .attr('dy', d.r + 17)
-                    .attr('fill', kennethLabelFill)
-                    .attr('font-size', '15px')
-                    .attr('font-weight', '700')
-                    .attr(
-                        'font-family',
-                        "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-                    )
-                    .attr('pointer-events', 'none')
-                    .text(`Kenneth ${themeIcon}`);
-            } else if (d.type === 'theme') {
-                // Letter-spaced small-caps label below
-                const lines = d.labelLines ?? [d.label.toUpperCase()];
-                const textEl = grp
-                    .append('text')
-                    .attr('text-anchor', 'middle')
-                    .attr('fill', d.color)
-                    .attr('font-size', '12px')
-                    .attr('font-weight', '700')
-                    .attr('letter-spacing', '0.1em')
-                    .attr(
-                        'font-family',
-                        "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-                    )
-                    .attr('pointer-events', 'none');
-
-                lines.forEach((line, i) => {
-                    textEl
-                        .append('tspan')
-                        .attr('x', 0)
-                        .attr('dy', i === 0 ? d.r + 16 : '1.3em')
-                        .text(line);
-                });
-            } else {
-                // Post label — short, below node
-                const short =
-                    d.label.length > 22 ? d.label.slice(0, 20) + '…' : d.label;
-                grp.append('text')
-                    .attr('text-anchor', 'middle')
-                    .attr('dy', d.r + 14)
-                    .attr('fill', postLabelFill)
-                    .attr('font-size', '11.5px')
-                    .attr(
-                        'font-family',
-                        "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-                    )
-                    .attr('pointer-events', 'none')
-                    .text(short);
-            }
+        const engine = createSolarSystem({
+            stage,
+            canvas,
+            svg,
+            card,
+            planets: PLANETS,
+            moons: MOONS,
+            colors: { dark: THEME_COLORS, light: THEME_COLORS_DUSK },
+            isDark: isDarkRef.current,
+            touch,
+            onHover: (id) => {
+                setHovered(id);
+                if (id) setShown(id);
+            },
+            onFocus: setFocused,
+            onNavigate: (route) => callbacks.current.navigate(route),
+            onToggleTheme: () => callbacks.current.toggleTheme(),
         });
-
-        // Tooltip on all nodes
-        nodeGroup
-            .append('title')
-            .text((d) =>
-                d.type === 'root' ? `Kenneth — click to toggle theme` : d.label,
-            );
-
-        // ── Hover interaction ──────────────────────────────────────────────
-        nodeGroup
-            .on('mouseenter', function (_, d) {
-                const connectedIds = new Set<string>([d.id]);
-
-                links.forEach((l) => {
-                    const srcId = (l.source as GraphNode).id;
-                    const tgtId = (l.target as GraphNode).id;
-                    if (srcId === d.id) connectedIds.add(tgtId);
-                    if (tgtId === d.id) connectedIds.add(srcId);
-                });
-
-                nodeGroup
-                    .transition()
-                    .duration(180)
-                    .style('opacity', (n) =>
-                        connectedIds.has(n.id) ? 1 : 0.12,
-                    );
-
-                linkSel
-                    .transition()
-                    .duration(180)
-                    .attr('stroke', (l) => {
-                        const s = (l.source as GraphNode).id;
-                        const t = (l.target as GraphNode).id;
-                        return connectedIds.has(s) && connectedIds.has(t)
-                            ? d.color
-                            : linkColor;
-                    })
-                    .attr('stroke-opacity', (l) => {
-                        const s = (l.source as GraphNode).id;
-                        const t = (l.target as GraphNode).id;
-                        return connectedIds.has(s) && connectedIds.has(t)
-                            ? 1
-                            : 0.08;
-                    })
-                    .attr('stroke-width', (l) => {
-                        const s = (l.source as GraphNode).id;
-                        const t = (l.target as GraphNode).id;
-                        return connectedIds.has(s) && connectedIds.has(t)
-                            ? 2
-                            : 1.5;
-                    });
-
-                d3.select<SVGGElement, GraphNode>(this)
-                    .select('.visual')
-                    .transition()
-                    .duration(180)
-                    .attr('transform', 'scale(1.18)')
-                    .attr('filter', 'url(#glow)');
-            })
-            .on('mouseleave', function () {
-                nodeGroup.transition().duration(280).style('opacity', 1);
-
-                linkSel
-                    .transition()
-                    .duration(280)
-                    .attr('stroke', linkColor)
-                    .attr('stroke-opacity', 0.9)
-                    .attr('stroke-width', 1.5);
-
-                d3.select<SVGGElement, GraphNode>(this)
-                    .select('.visual')
-                    .transition()
-                    .duration(280)
-                    .attr('transform', 'scale(1)')
-                    .attr('filter', null as unknown as string);
-            });
-
-        // ── Click interaction ──────────────────────────────────────────────
-        nodeGroup.on('click', function (_, d) {
-            if (d.type === 'post' && d.route) {
-                window.location.href = d.route;
-            } else if (d.type === 'root') {
-                toggleTheme();
-            }
-        });
-
-        // ── Tick ──────────────────────────────────────────────────────────
-        simulation.on('tick', () => {
-            linkSel
-                .attr('x1', (l) => (l.source as GraphNode).x ?? 0)
-                .attr('y1', (l) => (l.source as GraphNode).y ?? 0)
-                .attr('x2', (l) => (l.target as GraphNode).x ?? 0)
-                .attr('y2', (l) => (l.target as GraphNode).y ?? 0);
-
-            nodeGroup.attr(
-                'transform',
-                (d) => `translate(${d.x ?? 0},${d.y ?? 0})`,
-            );
-        });
-
+        engineRef.current = engine;
         return () => {
-            simulation.stop();
+            engine.destroy();
+            engineRef.current = null;
         };
-    }, [isDark, toggleTheme]);
+    }, [touch]);
+
+    useEffect(() => {
+        isDarkRef.current = isDark;
+        engineRef.current?.setDark(isDark);
+    }, [isDark]);
+
+    const info = shown ? moonInfo[shown] : undefined;
+    const colors = isDark ? THEME_COLORS : THEME_COLORS_DUSK;
+    const focusedName = focused ? THEME_NAMES[focused] : undefined;
 
     return (
         <div
@@ -519,8 +351,7 @@ const Blogs = () => {
                         textTransform: 'uppercase',
                         color: 'var(--accent)',
                         marginBottom: 8,
-                        fontFamily:
-                            "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+                        fontFamily: FONT,
                     }}
                 >
                     Knowledge Graph
@@ -530,8 +361,7 @@ const Blogs = () => {
                         margin: 0,
                         fontSize: '26px',
                         fontWeight: 700,
-                        fontFamily:
-                            "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+                        fontFamily: FONT,
                         color: 'var(--text-bright)',
                         letterSpacing: '-0.02em',
                     }}
@@ -543,27 +373,115 @@ const Blogs = () => {
                         margin: '7px 0 0',
                         fontSize: '12px',
                         color: 'var(--text-muted)',
-                        fontFamily:
-                            "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+                        fontFamily: FONT,
                     }}
                 >
-                    Drag · Scroll to zoom · Click a post to read it · Click
-                    Kenneth to toggle theme
+                    {touch
+                        ? 'Tap a planet to fly there · Tap a moon to preview, again to read · Tap the sun to switch theme'
+                        : 'Drag to explore · Scroll to zoom · Click a planet to fly to it · Hover a moon to preview, click to read · Click the sun to switch theme'}
                 </p>
             </div>
 
-            {/* Graph canvas */}
-            <svg
-                ref={svgRef}
-                style={{
-                    flex: 1,
-                    width: '100%',
-                    height: 'calc(100vh - 200px)',
-                    minHeight: '560px',
-                    background: 'var(--bg)',
-                    display: 'block',
-                }}
-            />
+            {/* Solar system */}
+            <div
+                ref={stageRef}
+                className={`sg-stage ${isDark ? 'is-dark' : 'is-light'}`}
+            >
+                <div className="sg-sky sg-sky-night" aria-hidden="true" />
+                <div className="sg-sky sg-sky-dusk" aria-hidden="true" />
+                <canvas ref={canvasRef} aria-hidden="true" />
+                <svg
+                    ref={svgRef}
+                    role="group"
+                    aria-label="Knowledge graph of every post, drawn as a solar system"
+                />
+
+                <button
+                    type="button"
+                    className={`sg-back ${focused ? 'is-visible' : ''}`}
+                    onClick={() => engineRef.current?.focusPlanet(null)}
+                    tabIndex={focused ? 0 : -1}
+                    aria-hidden={!focused}
+                >
+                    <span aria-hidden="true">←</span> Whole system
+                    {focusedName ? (
+                        <span style={{ opacity: 0.55, fontWeight: 500 }}>
+                            · {focusedName}
+                        </span>
+                    ) : null}
+                </button>
+
+                <div
+                    ref={cardRef}
+                    className={`sg-card ${hovered ? 'is-visible' : ''}`}
+                    role="status"
+                    aria-live="polite"
+                >
+                    {info ? (
+                        <>
+                            <div
+                                className="sg-card-thumb"
+                                style={{
+                                    background: `linear-gradient(135deg, ${
+                                        colors[info.themes[0]] ?? '#555'
+                                    }55, ${
+                                        colors[
+                                            info.themes[info.themes.length - 1]
+                                        ] ?? '#555'
+                                    }22)`,
+                                }}
+                            >
+                                {info.thumb ? (
+                                    <img
+                                        key={info.thumb}
+                                        src={info.thumb}
+                                        alt=""
+                                        className={
+                                            loadedThumb === info.thumb
+                                                ? 'is-loaded'
+                                                : ''
+                                        }
+                                        onLoad={() =>
+                                            setLoadedThumb(info.thumb ?? null)
+                                        }
+                                    />
+                                ) : null}
+                            </div>
+                            <div className="sg-card-body">
+                                <div className="sg-card-themes">
+                                    {info.themes.map((t) => (
+                                        <span
+                                            key={t}
+                                            className="sg-card-theme"
+                                            style={{ color: colors[t] }}
+                                        >
+                                            {THEME_NAMES[t] ?? t}
+                                        </span>
+                                    ))}
+                                </div>
+                                <p className="sg-card-title">{info.title}</p>
+                                <div className="sg-card-meta">
+                                    {info.date ? `${info.date} · ` : ''}
+                                    <span className="sg-card-cta">
+                                        {touch ? 'Tap to read →' : 'Click to read →'}
+                                    </span>
+                                </div>
+                            </div>
+                        </>
+                    ) : null}
+                </div>
+
+                {/* The same posts as plain links, for screen readers. */}
+                <nav className="sg-sr-only" aria-label="All posts">
+                    <ul>
+                        {MOONS.map((m) => (
+                            <li key={m.id}>
+                                <a href={m.route}>{moonInfo[m.id]?.title}</a>
+                            </li>
+                        ))}
+                    </ul>
+                </nav>
+            </div>
         </div>
     );
 };
