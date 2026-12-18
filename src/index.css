@@ -78,6 +78,9 @@ body {
     padding: 1rem 2rem;
     box-sizing: border-box;
     position: relative;
+    /* Keep the nav (and its mobile dropdown) above page content that makes
+       its own stacking layer, like the blogs page's space scene. */
+    z-index: 100;
 }
 
 .logo {
