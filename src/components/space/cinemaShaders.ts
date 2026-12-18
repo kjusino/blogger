@@ -1,0 +1,663 @@
+/**
+ * GLSL (WebGL2 / GLSL ES 3.00) for the cinematic /blogs solar system.
+ * See cinemaRenderer.ts for how the passes fit together.
+ */
+
+const HEAD = `#version 300 es
+precision highp float;
+`;
+
+// Hash-without-sine noise (Dave Hoskins) and gradient noise (Inigo Quilez).
+const NOISE = `
+vec3 hash33(vec3 p3){
+    p3 = fract(p3 * vec3(.1031, .1030, .0973));
+    p3 += dot(p3, p3.yxz + 33.33);
+    return fract((p3.xxy + p3.yxx) * p3.zyx);
+}
+float hash12(vec2 p){
+    vec3 p3 = fract(vec3(p.xyx) * .1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+float gnoise(vec3 p){
+    vec3 i = floor(p), f = fract(p);
+    vec3 u = f * f * f * (f * (f * 6. - 15.) + 10.);
+    float a = dot(hash33(i) * 2. - 1., f);
+    float b = dot(hash33(i + vec3(1, 0, 0)) * 2. - 1., f - vec3(1, 0, 0));
+    float c = dot(hash33(i + vec3(0, 1, 0)) * 2. - 1., f - vec3(0, 1, 0));
+    float d = dot(hash33(i + vec3(1, 1, 0)) * 2. - 1., f - vec3(1, 1, 0));
+    float e = dot(hash33(i + vec3(0, 0, 1)) * 2. - 1., f - vec3(0, 0, 1));
+    float g = dot(hash33(i + vec3(1, 0, 1)) * 2. - 1., f - vec3(1, 0, 1));
+    float h = dot(hash33(i + vec3(0, 1, 1)) * 2. - 1., f - vec3(0, 1, 1));
+    float k = dot(hash33(i + vec3(1, 1, 1)) * 2. - 1., f - vec3(1, 1, 1));
+    return mix(mix(mix(a, b, u.x), mix(c, d, u.x), u.y),
+               mix(mix(e, g, u.x), mix(h, k, u.x), u.y), u.z) * 1.6;
+}
+`;
+
+export const FULLSCREEN_VS = `#version 300 es
+in vec2 aPos;
+out vec2 vUv;
+void main(){
+    vUv = aPos * 0.5 + 0.5;
+    gl_Position = vec4(aPos, 0., 1.);
+}`;
+
+// ── Sky plates ───────────────────────────────────────────────────────────────
+// Painted once into two float textures. Layer 0 is the far sky (galactic band,
+// emission nebulae, a tiny black hole); layer 1 is nearer dust. rgb = light,
+// a = how much the layer blocks what is behind it.
+export const PLATE_FS = `${HEAD}
+in vec2 vUv;
+uniform float uLayer;
+out vec4 o;
+${NOISE}
+float fbm(vec3 p){
+    float a = .5, s = 0.;
+    for (int i = 0; i < 6; i++) { s += a * gnoise(p); p = p * 2.03 + vec3(17.1, 3.7, 9.2); a *= .5; }
+    return s;
+}
+float ridge(vec3 p){
+    float a = .5, s = 0.;
+    for (int i = 0; i < 5; i++) { float n = 1. - abs(gnoise(p)); s += a * n * n; p = p * 2.11 + vec3(5.3, 11.7, 2.9); a *= .5; }
+    return s;
+}
+void main(){
+    vec2 p = (vUv - .5) * vec2(2., 1.);
+    if (uLayer < .5) {
+        vec3 q = vec3(p * 1.7, 1.3);
+        vec2 w = vec2(fbm(q + vec3(1.7, 9.2, 0.)), fbm(q + vec3(8.3, 2.8, 0.)));
+
+        // Galactic band, running up to the right behind the system.
+        vec2 dir = normalize(vec2(1., .34));
+        vec2 nrm = vec2(-dir.y, dir.x);
+        vec2 bp = p - vec2(.05, .06);
+        float along = dot(bp, dir);
+        float across = dot(bp, nrm) + .07 * w.x;
+        float bulge = exp(-pow((along - .30) / .34, 2.));
+        float width = .075 + .06 * bulge;
+        float band = exp(-across * across / (2. * width * width));
+        float wide = exp(-across * across / (2. * .22 * .22));
+        float clumps = .55 + .9 * (fbm(vec3(p * 5.5 + w * .6, 3.)) * .5 + .5);
+        vec3 bandCol = mix(vec3(.62, .72, 1.), vec3(1., .80, .56), bulge * .85 + .1);
+        vec3 col = bandCol * band * clumps * (.055 + .13 * bulge);
+        col += vec3(.50, .58, .85) * wide * .012;
+
+        // Dust lanes cut through the band.
+        float lanes = ridge(vec3(p * 2.6 + w * .7, 7.));
+        float fine = ridge(vec3(p * 7. + w * 1.5, 2.));
+        float dust = smoothstep(.50, .86, lanes * .75 + fine * .35) * wide;
+        dust *= .55 + .45 * smoothstep(-.2, .5, fbm(vec3(p * 1.3, 5.)));
+
+        // Emission and reflection nebulae: muted, mostly off the band.
+        float n1 = fbm(vec3(p * 1.5 + w * .9, 11.));
+        float f1 = ridge(vec3(p * 3.2 + w * 1.1, 13.));
+        float m1 = smoothstep(.02, .55, n1);
+        col += vec3(.07, .16, .30) * m1 * m1 * (.35 + f1) * .050;
+        float n2 = fbm(vec3(p * 2.1 - w * 1.3, 23.));
+        float f2 = ridge(vec3(p * 4.3 - w * 1.6, 29.));
+        float m2 = smoothstep(.12, .6, n2) * smoothstep(.9, .1, abs(across - .16) * 2.4);
+        col += vec3(.46, .12, .10) * m2 * m2 * (.3 + f2) * .060;
+        float n3 = fbm(vec3(p * 2.7 + w.yx * 1.2, 41.));
+        col += vec3(.36, .22, .10) * pow(smoothstep(.1, .65, n3), 2.) * wide * .035;
+
+        col += vec3(.0030, .0036, .0062);
+
+        // A distant black hole and its lensed disc, small in the upper right.
+        vec2 g = (p - vec2(.455, .235)) / .0078;
+        float gr = length(g);
+        float hole = smoothstep(1.05, 1.45, gr);
+        float doppler = 1. + .55 * (-g.x / max(gr, .001));
+        float halo = exp(-pow((gr - 1.62) / .20, 2.)) * (.75 + .25 * doppler);
+        float photon = exp(-pow((gr - 1.30) / .05, 2.)) * .6;
+        float discX = smoothstep(5.6, 2.6, abs(g.x));
+        float disc = exp(-pow((g.y + .10) / .13, 2.)) * discX * (1. + .7 * (-g.x / 5.));
+        float glowG = exp(-gr * .55) * .10;
+        vec3 hot = vec3(1., .74, .46);
+        col = col * hole + hot * (halo * .55 + photon + disc * .95 + glowG) * .40;
+        dust *= smoothstep(5., 9., gr);
+        float block = max(dust * .92, 1. - hole);
+        o = vec4(col * (1. - dust * .80), block);
+    } else {
+        // Nearer, darker dust with faint lit wisps.
+        vec3 q = vec3(p * 1.25, 51.);
+        vec2 w = vec2(fbm(q + vec3(3.1, 1.2, 0.)), fbm(q + vec3(6.4, 7.7, 0.)));
+        float d = fbm(vec3(p * 1.1 + w * 1.2, 57.));
+        float r = ridge(vec3(p * 2.4 + w * 1.4, 61.));
+        float dust = smoothstep(.10, .62, d) * (.35 + .65 * r);
+        float wisp = pow(smoothstep(.15, .9, r * (.6 + d)), 2.);
+        vec3 col = vec3(.085, .10, .15) * wisp * .055 + vec3(.14, .09, .07) * dust * .010;
+        o = vec4(col, dust * .50);
+    }
+}`;
+
+// Shared sky mapping: screen -> plate coordinates for a layer at a given depth.
+const SKY_MAP = `
+uniform vec2 uSkyOff;
+uniform float uSkyScale;
+uniform float uSkyZoom;
+uniform float uAspect;
+vec2 plateUv(vec2 p){ return p / vec2(2., 1.) + .5; }
+float layerScale(float depth){ return uSkyScale / pow(uSkyZoom, .06 * depth); }
+`;
+
+// ── Background ───────────────────────────────────────────────────────────────
+export const SKY_FS = `${HEAD}
+in vec2 vUv;
+uniform sampler2D uPlateA;
+uniform sampler2D uPlateB;
+uniform float uNight;
+uniform vec2 uSun;      // sun position, in aspect-corrected screen units
+uniform float uSunSize; // sun radius in the same units
+${SKY_MAP}
+out vec4 o;
+void main(){
+    vec2 sc = vec2((vUv.x * 2. - 1.) * uAspect, vUv.y * 2. - 1.);
+    vec4 A = texture(uPlateA, plateUv(uSkyOff + sc * layerScale(1.)));
+    vec4 B = texture(uPlateB, plateUv(uSkyOff * 1.9 + sc * layerScale(1.9)));
+    float ds = length(sc - uSun) / max(uSunSize, 1e-4);
+
+    // Night: deep space, with sunlight catching the nearer dust.
+    vec3 night = A.rgb * (1. - B.a) + B.rgb;
+    float shaft = 1. / (1. + ds * ds * .020);
+    night += vec3(1., .58, .26) * shaft * (.005 + .014 * B.a);
+
+    // Day: the system seen through bright, sunlit haze. Overexposed and warm
+    // around the sun, falling off to dusty blue, with the same dust clouds
+    // now reading as shadowed billows.
+    float g1 = 1. / (1. + ds * ds * .045);
+    float g2 = 1. / (1. + ds * ds * .011);
+    float far = clamp(length(sc) * .5, 0., 1.);
+    vec3 edge = mix(vec3(.13, .27, .66), vec3(.03, .085, .30), far);
+    vec3 day = mix(edge, vec3(.74, .30, .21), smoothstep(.05, .46, g2));
+    day = mix(day, vec3(.98, .44, .13), smoothstep(.30, .85, g2));
+    day = mix(day, vec3(1.2, .75, .35), pow(g1, 1.4));
+    day += vec3(.9, .55, .22) * pow(1. / (1. + ds * ds * .22), 1.5);
+    float wisp = clamp(dot(B.rgb, vec3(40.)), 0., 1.);
+    day *= 1. - .62 * B.a * (1. - .55 * g1);
+    day *= 1. - .20 * smoothstep(.0, .6, A.a) * (1. - g1);
+    day += vec3(1., .86, .70) * wisp * .22 * (.3 + g2);
+
+    o = vec4(mix(day, night, uNight), 1.);
+}`;
+
+// ── Stars ────────────────────────────────────────────────────────────────────
+export const STAR_VS = `#version 300 es
+in vec3 aStar;  // plate x, plate y, depth
+in vec4 aLight; // rgb colour, flux
+uniform sampler2D uPlateA;
+uniform float uDpr;
+uniform float uNight;
+${SKY_MAP}
+out vec3 vCol;
+void main(){
+    float depth = aStar.z;
+    vec2 p = aStar.xy;
+    vec2 sc = (p - uSkyOff * depth) / layerScale(depth);
+    gl_Position = vec4(sc.x / uAspect, sc.y, 0., 1.);
+    float block = textureLod(uPlateA, plateUv(uSkyOff + (p - uSkyOff * depth) * layerScale(1.) / layerScale(depth)), 0.).a;
+    float flux = aLight.w * (1. - .9 * block);
+    // Faint stars stay small; bright ones spread a little and go HDR.
+    float size = 1.25 + 1.5 * smoothstep(.3, 6., flux);
+    gl_PointSize = max(2., size * uDpr * 1.6);
+    float day = (1. - uNight);
+    vCol = aLight.rgb * min(flux, 9.) * uNight * uNight * (1. - day);
+}`;
+
+export const STAR_FS = `${HEAD}
+in vec3 vCol;
+out vec4 o;
+void main(){
+    vec2 d = gl_PointCoord * 2. - 1.;
+    float a = exp(-dot(d, d) * 5.);
+    o = vec4(vCol * a, 0.);
+}`;
+
+// ── Orbit guides (screen-space ribbons) ──────────────────────────────────────
+export const LINE_VS = `#version 300 es
+in vec2 aP;     // device px
+in vec4 aCol;   // rgb (linear), alpha
+in vec4 aLine;  // across px, half width px, along px, dash period px (0 = solid)
+uniform vec2 uRes;
+out vec4 vCol;
+out vec4 vLine;
+void main(){
+    vCol = aCol;
+    vLine = aLine;
+    vec2 n = aP / uRes * 2. - 1.;
+    gl_Position = vec4(n.x, -n.y, 0., 1.);
+}`;
+
+export const LINE_FS = `${HEAD}
+in vec4 vCol;
+in vec4 vLine;
+uniform float uOver; // 0 = additive light (night), 1 = ink over a bright sky
+out vec4 o;
+void main(){
+    float a = clamp(vLine.y + .5 - abs(vLine.x), 0., 1.);
+    if (vLine.w > 0.) {
+        float f = fract(vLine.z / vLine.w);
+        a *= smoothstep(0., .08, f) * smoothstep(.42, .34, f);
+    }
+    a *= vCol.a;
+    o = vec4(vCol.rgb * a, a * uOver);
+}`;
+
+// ── Bodies: the sun, planets and moons as ray-traced spheres ────────────────
+export const BODY_VS = `#version 300 es
+in vec2 aPos;
+uniform vec3 uCam, uCenter, uRight, uUp, uFwd;
+uniform float uRadius, uMargin, uTanY, uAspect;
+out vec3 vRay;
+void main(){
+    vec3 rel = uCenter - uCam;
+    float zc = dot(rel, uFwd);
+    vec2 pv = vec2(dot(rel, uRight), dot(rel, uUp)) + aPos * uRadius * uMargin;
+    vRay = uFwd * zc + uRight * pv.x + uUp * pv.y;
+    gl_Position = vec4(pv.x / (zc * uTanY * uAspect), pv.y / (zc * uTanY), 0., 1.);
+}`;
+
+export const BODY_FS = `${HEAD}
+in vec3 vRay;
+uniform vec3 uCam, uCenter, uRight, uUp;
+uniform vec3 uAxis, uColA, uColB, uFade, uAmbient, uSunCol, uRingN;
+uniform vec4 uAerial;
+uniform float uRadius, uPx, uTime, uSpin, uSeed, uDim, uNight, uHover, uOct, uMargin;
+uniform int uType; // 0 sun, 1 rock, 2 gas giant, 3 ringed giant, 4 ocean world, 5 moon
+uniform sampler2D uMono;
+out vec4 o;
+${NOISE}
+float fbm(vec3 p){
+    float a = .5, s = 0.;
+    for (int i = 0; i < 6; i++) {
+        float w = clamp(uOct - float(i), 0., 1.);
+        if (w <= 0.) break;
+        s += a * w * gnoise(p);
+        p = p * 2.03 + vec3(17.1, 3.7, 9.2);
+        a *= .5;
+    }
+    return s;
+}
+// Distance to the nearest cell point; the points wander when 'move' > 0.
+float cells(vec3 x, float move){
+    vec3 p = floor(x), f = fract(x);
+    float d = 1.;
+    for (int k = -1; k <= 1; k++)
+    for (int j = -1; j <= 1; j++)
+    for (int i = -1; i <= 1; i++) {
+        vec3 b = vec3(float(i), float(j), float(k));
+        vec3 h = hash33(p + b);
+        vec3 c = mix(h, .5 + .42 * sin(move + 6.2831 * h), step(.0001, move));
+        vec3 r = b - f + c;
+        d = min(d, dot(r, r));
+    }
+    return sqrt(d);
+}
+vec3 bodyFrame(vec3 n){
+    vec3 ax = normalize(uAxis);
+    vec3 x0 = normalize(cross(vec3(.31, .12, .94), ax));
+    vec3 z0 = cross(ax, x0);
+    vec3 s = vec3(dot(n, x0), dot(n, ax), dot(n, z0));
+    float c = cos(uSpin), sn = sin(uSpin);
+    return vec3(c * s.x + sn * s.z, s.y, -sn * s.x + c * s.z);
+}
+vec3 spinY(vec3 s, float a){
+    float c = cos(a), sn = sin(a);
+    return vec3(c * s.x + sn * s.z, s.y, -sn * s.x + c * s.z);
+}
+float luma(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
+
+// Ring brightness/opacity against radius (in planet radii).
+float ringDensity(float r){
+    // A faint inner ring, a dense bright one, a dark gap, a lighter outer ring.
+    float c = smoothstep(1.26, 1.34, r) * (1. - smoothstep(1.50, 1.56, r)) * .26;
+    float b = smoothstep(1.50, 1.58, r) * (1. - smoothstep(1.90, 1.93, r)) * (.72 + .22 * smoothstep(1.55, 1.9, r));
+    float a = smoothstep(1.97, 2.00, r) * (1. - smoothstep(2.26, 2.31, r)) * .58;
+    float gap2 = 1. - .7 * smoothstep(.014, .004, abs(r - 2.19));
+    // Fine grooves.
+    float fine = 1. + .13 * sin(r * 150.) + .09 * sin(r * 331. + 1.3) + .07 * sin(r * 67. + 4.) + .05 * sin(r * 590.);
+    return clamp((c + b + a * gap2) * fine, 0., 1.);
+}
+
+struct Surf { vec3 albedo; float spec; float gloss; vec3 emit; vec3 atmo; float atmoK; float atmoH; float wrap; };
+
+Surf surface(vec3 s){
+    Surf f;
+    f.spec = 0.; f.gloss = 40.; f.emit = vec3(0.); f.wrap = .04;
+    vec3 hue = uColA;
+    vec3 sd = s + uSeed;
+    if (uType == 1) {
+        // Desert rock: dark basalt plains, pale dust highlands, polar frost.
+        float e = fbm(sd * 1.7);
+        float e2 = fbm(sd * 5.3 + 3.);
+        float t = smoothstep(-.45, .5, e + .4 * e2);
+        vec3 dark = hue * vec3(.16, .12, .14) + vec3(.012, .006, .006);
+        vec3 mid = hue * vec3(.58, .50, .50);
+        vec3 lite = mix(hue, vec3(1., .82, .72), .5) * .85;
+        f.albedo = mix(dark, mid, t);
+        f.albedo = mix(f.albedo, lite, smoothstep(.55, 1., t + .35 * e2));
+        float canyon = 1. - abs(gnoise(sd * 2.9 + 5.));
+        f.albedo *= 1. - .16 * smoothstep(.80, .99, canyon) * clamp(uOct - 3., 0., 1.);
+        float cr = cells(sd * 6., 0.);
+        f.albedo *= .84 + .22 * smoothstep(.05, .45, cr);
+        float cap = smoothstep(.80, .90, abs(s.y) + .09 * e2);
+        f.albedo = mix(f.albedo, vec3(.92, .86, .86), cap * .9);
+        f.atmo = mix(hue, vec3(1., .62, .46), .5);
+        f.atmoK = .34; f.atmoH = .035;
+    } else if (uType == 2 || uType == 3) {
+        // Gas giant: turbulent bands that drift at different speeds.
+        bool ringed = uType == 3;
+        float lat = s.y;
+        vec3 sf = spinY(s, uTime * .012 * sin(lat * 9. + uSeed));
+        float turb = fbm(vec3(sf.x * 2.2, lat * 6., sf.z * 2.2) + uSeed);
+        float y = lat + .045 * turb;
+        float freq = ringed ? 11. : 16.;
+        float bands = sin(y * freq + 1.4 * sin(y * 6.3 + uSeed));
+        float fine = fbm(vec3(sf.x * 5., y * 34., sf.z * 5.) + 3.);
+        float v = clamp(.5 + .5 * bands + .34 * fine, 0., 1.);
+        vec3 base = ringed ? mix(hue, vec3(luma(hue)), .22) : hue;
+        vec3 c1 = base * vec3(.26, .22, .20);
+        vec3 c2 = base * .74;
+        vec3 c3 = mix(base, vec3(1., .94, .82), ringed ? .44 : .66);
+        f.albedo = v < .5 ? mix(c1, c2, v * 2.) : mix(c2, c3, v * 2. - 2. * .5);
+        if (!ringed) {
+            // A long-lived storm.
+            vec3 c = normalize(vec3(.62, -.34, .70));
+            vec3 dv = (sf - c) * vec3(1., 2.3, 1.);
+            float ds = length(dv);
+            float swirl = fbm(sf * 9. + vec3(ds * 8.));
+            float spot = smoothstep(.24, .09, ds + .03 * swirl);
+            f.albedo = mix(f.albedo, base * vec3(.95, .42, .26) * (.8 + .5 * swirl), spot * .85);
+        }
+        f.albedo *= 1. - .42 * smoothstep(.55, 1., abs(lat));
+        f.atmo = mix(base, vec3(1.), .35);
+        f.atmoK = .42; f.atmoH = .03; f.wrap = .10;
+    } else if (uType == 4) {
+        // Ocean world: seas, continents, ice, drifting cloud, city lights.
+        float c = fbm(sd * 1.45) + .42 * fbm(sd * 4.1 + 7.);
+        float land = smoothstep(.10, .16, c);
+        float shallow = smoothstep(-.16, .10, c);
+        vec3 deep = mix(vec3(.004, .020, .075), hue * .16, .35);
+        vec3 sea = mix(deep, hue * vec3(.30, .44, .50), shallow * shallow);
+        float veg = fbm(sd * 6.5 + 2.);
+        vec3 ground = mix(vec3(.045, .10, .035), vec3(.34, .26, .15), smoothstep(-.1, .5, c * 1.4 + .45 * veg));
+        vec3 surf = mix(sea, ground, land);
+        float ice = smoothstep(.76, .87, abs(s.y) + .10 * veg);
+        surf = mix(surf, vec3(.86, .92, .96), ice);
+        vec3 cs = spinY(s, uTime * .010);
+        float cl = fbm(cs * 2.6 + uSeed + .9 * fbm(cs * 2.1 + 4.)) + .3 * fbm(cs * 9.);
+        float cloud = smoothstep(.02, .5, cl);
+        f.albedo = mix(surf, vec3(.90, .92, .94), cloud * .92);
+        f.spec = (1. - land) * (1. - cloud) * (1. - ice) * 1.6;
+        f.gloss = 120.;
+        float towns = smoothstep(.62, .9, gnoise(sd * 46.) * .5 + .5 + .3 * veg) * smoothstep(.1, .5, gnoise(sd * 7. + 9.) + .2) * land * (1. - ice) * (1. - cloud);
+        f.emit = vec3(1., .62, .28) * towns * .35 * clamp(uOct - 4., 0., 1.);
+        f.atmo = mix(hue, vec3(.30, .55, 1.), .45);
+        f.atmoK = 1.0; f.atmoH = .06; f.wrap = .16;
+    } else {
+        // Moon: cratered rock in its theme's hue. A post in two themes is
+        // two-toned, one hue per hemisphere.
+        float e = fbm(sd * 2.4);
+        float split = smoothstep(-.12, .12, s.x + .35 * e);
+        vec3 h2 = mix(uColA, uColB, split);
+        vec3 rock = mix(vec3(.46, .45, .44), h2, .62);
+        float cr = cells(sd * 3.6, 0.);
+        float cr2 = cells(sd * 9. + 4., 0.);
+        f.albedo = rock * (.62 + .55 * e) * (.72 + .36 * smoothstep(.08, .42, cr)) * (.86 + .2 * smoothstep(.1, .4, cr2));
+        f.atmo = h2;
+        f.atmoK = .55; f.atmoH = .10;
+        f.emit = f.albedo * .045;
+    }
+    return f;
+}
+
+void main(){
+    vec3 rd = normalize(vRay);
+    vec3 oc = uCam - uCenter;
+    float b = dot(oc, rd);
+    float cc = dot(oc, oc);
+    float d = sqrt(max(cc - b * b, 0.));
+    float R = uRadius;
+    float cov = clamp((R - d) / uPx + .5, 0., 1.);
+    float tS = -b - sqrt(max(R * R - d * d, 0.));
+    vec3 pos = oc + rd * tS;
+    vec3 n = normalize(pos);
+    vec3 V = -rd;
+    float rr = d / R;
+
+    if (uType == 0) {
+        // ── The sun ──
+        float mu = clamp(dot(n, V), 0., 1.);
+        vec3 s = bodyFrame(n);
+        float gr = cells(s * 15., uTime * .55);
+        float gr2 = cells(s * 34. + 3., uTime * .9);
+        float big = fbm(s * 2.6 + vec3(0., uTime * .012, 0.));
+        float act = fbm(s * 1.3 + 9.);
+        float spots = smoothstep(.30, .42, act) * smoothstep(.2, .45, fbm(s * 5. + 2.) * .5 + .5);
+        float I = .56 + .48 * (1. - gr * gr * 1.9) + .14 * (1. - gr2) + .40 * big;
+        I *= 1. - .55 * spots;
+        float ld = 1. - .80 * (1. - pow(mu, .62));
+        vec3 col = mix(vec3(1., .13, .005), vec3(1., .60, .19), pow(mu, .75));
+        col = mix(mix(vec3(1., .42, .08), vec3(1., .74, .34), pow(mu, .7)), col, uNight);
+        // The monogram, burned into the photosphere like a cooler region.
+        vec2 q = vec2(dot(n, uRight), dot(n, uUp)) / .64 * .5 + .5;
+        float mono = texture(uMono, q).r * step(0., min(min(q.x, q.y), min(1. - q.x, 1. - q.y)));
+        vec3 disc = col * I * ld * mix(2.1, 4.6, 1. - uNight) * (1. + .7 * pow(mu, 3.));
+        disc = mix(disc, vec3(1., .13, .01) * (.34 + .16 * big) * ld * mix(1.5, 1., uNight), mono * .9);
+
+        // Corona: thin streamers that fall off fast.
+        vec2 vq = vec2(dot(oc + rd * (-b), uRight), dot(oc + rd * (-b), uUp));
+        float ang = atan(vq.y, vq.x);
+        vec3 ap = vec3(cos(ang), sin(ang), 0.);
+        float st = fbm(ap * 2.6 + vec3(0., 0., rr * .55 - uTime * .03) + 5.);
+        float st2 = fbm(ap * 7. + vec3(0., 0., rr * .9 - uTime * .05));
+        float fall = pow(max(rr, 1.), -3.6);
+        float edge = smoothstep(uMargin, uMargin * .55, rr);
+        vec3 corona = vec3(1., .50, .17) * fall * (.60 + .6 * st + .18 * st2) * 1.6 * edge;
+        corona += vec3(1., .62, .26) * exp(-(rr - 1.) * 14.) * 2.2;
+        corona *= mix(.9, 1., uNight);
+
+        vec3 outc = disc * cov + max(corona, 0.) * (1. - cov);
+        o = vec4(outc * (1. + .12 * uHover), cov);
+        return;
+    }
+
+    // ── Planets and moons ──
+    vec3 wp = uCenter + pos;
+    vec3 L = normalize(-wp);
+    vec3 s = bodyFrame(n);
+    Surf f = surface(s);
+    float ndl = dot(n, L);
+    float diff = clamp((ndl + f.wrap) / (1. + f.wrap), 0., 1.);
+    float shadow = 1.;
+    bool ringed = uType == 3;
+    vec3 rn = normalize(uRingN);
+    if (ringed) {
+        // Shadow of the rings on the cloud tops.
+        float den = dot(L, rn);
+        if (abs(den) > 1e-4) {
+            float t = -dot(pos, rn) / den;
+            if (t > 0.) shadow = 1. - .82 * ringDensity(length(pos + L * t) / R);
+        }
+    }
+    vec3 sun = uSunCol * diff * shadow;
+    vec3 H = normalize(L + V);
+    float spec = pow(max(dot(n, H), 0.), f.gloss) * f.spec * step(0., ndl);
+    float nv = max(dot(n, V), 0.);
+    float fres = pow(1. - nv, 3.2);
+    float day = smoothstep(-.28, .32, ndl);
+    float dusk = exp(-pow(ndl / .16, 2.));
+    vec3 atmo = mix(f.atmo, vec3(1., .46, .22), dusk * .55 * f.atmoK);
+    // Looking toward the sun through the limb: the air lights up.
+    float back = pow(max(dot(rd, normalize(-uCenter)), 0.), 6.);
+    vec3 col = f.albedo * (sun + uAmbient);
+    col += uSunCol * spec;
+    col += atmo * fres * day * f.atmoK * (1.2 + 2.5 * back);
+    col += f.emit * (uType == 5 ? 1. : (1. - smoothstep(-.22, .02, ndl)) * uNight);
+    col *= mix(1., .55 + .45 * pow(nv, .35), .6);
+
+    // Air glowing beyond the limb.
+    vec3 nc = normalize(oc + rd * (-b));
+    float dayC = smoothstep(-.34, .30, dot(nc, normalize(-uCenter - nc * R)));
+    float haloFall = exp(-max(rr - 1., 0.) / f.atmoH);
+    vec3 halo = f.atmo * haloFall * dayC * f.atmoK * (.55 + 2.2 * back);
+    halo *= smoothstep(uMargin, uMargin * .8, rr);
+
+    vec4 body = vec4(col * cov, cov);
+    vec3 glow = halo * (1. - cov);
+
+    if (ringed) {
+        float den = dot(rd, rn);
+        vec4 ring = vec4(0.);
+        float tR = -1.;
+        if (abs(den) > 1e-4) {
+            tR = -dot(oc, rn) / den;
+            vec3 rp = oc + rd * tR;
+            float rho = length(rp) / R;
+            float aa = fwidth(rho) * 1.5;
+            float dens = ringDensity(rho);
+            // Fade bands that are thinner than a pixel into their average.
+            float avg = .26 * smoothstep(1.26, 1.34, rho) + .52 * smoothstep(1.5, 1.58, rho) - .2 * smoothstep(1.93, 2., rho);
+            avg *= 1. - smoothstep(2.26, 2.31, rho);
+            dens = mix(dens, avg, clamp(aa * 14., 0., 1.));
+            // The planet's shadow across the rings.
+            vec3 Lr = normalize(-(uCenter + rp));
+            float bb = dot(rp, Lr);
+            float dd = sqrt(max(dot(rp, rp) - bb * bb, 0.));
+            float inShadow = step(0., bb) * 0. + (bb < 0. ? smoothstep(R * 1.04, R * .94, dd) : 0.);
+            float lit = 1. - .94 * inShadow;
+            float fwd = pow(max(dot(rd, Lr) * -1., 0.), 3.);
+            vec3 base = mix(uColA, vec3(.93, .90, .80), .72);
+            vec3 rc = base * uSunCol * lit * (.20 + .5 * fwd) * (.45 + .6 * dens) + base * uAmbient;
+            float ra = dens * .86 * step(0., tR);
+            ring = vec4(rc * ra, ra);
+        }
+        bool ringFront = tR > 0. && (tR < tS || cov <= 0.);
+        vec4 front = ringFront ? ring : body;
+        vec4 backL = ringFront ? body : ring * (1. - cov);
+        body = front + backL * (1. - front.a);
+        glow *= 1. - ring.a;
+    }
+
+    vec3 rgb = body.rgb + glow;
+    rgb = mix(rgb, uAerial.rgb * body.a, uAerial.a);
+    rgb *= 1. + .30 * uHover;
+    rgb = mix(uFade * body.a, rgb, uDim);
+    o = vec4(rgb, body.a);
+}`;
+
+// ── Post-processing ──────────────────────────────────────────────────────────
+// 13-tap downsample and 9-tap tent upsample (Jimenez, "Next Generation Post
+// Processing in Call of Duty: Advanced Warfare").
+export const DOWN_FS = `${HEAD}
+in vec2 vUv;
+uniform sampler2D uTex;
+uniform vec2 uTexel;
+uniform float uClamp;
+out vec4 o;
+vec3 T(vec2 off){
+    vec3 c = texture(uTex, vUv + off * uTexel).rgb;
+    return uClamp > 0. ? min(c, vec3(uClamp)) : c;
+}
+void main(){
+    vec3 a = T(vec2(-2, 2)), b = T(vec2(0, 2)), c = T(vec2(2, 2));
+    vec3 d = T(vec2(-2, 0)), e = T(vec2(0, 0)), f = T(vec2(2, 0));
+    vec3 g = T(vec2(-2, -2)), h = T(vec2(0, -2)), i = T(vec2(2, -2));
+    vec3 j = T(vec2(-1, 1)), k = T(vec2(1, 1)), l = T(vec2(-1, -1)), m = T(vec2(1, -1));
+    vec3 s = e * .125 + (a + c + g + i) * .03125 + (b + d + f + h) * .0625 + (j + k + l + m) * .125;
+    o = vec4(s, 1.);
+}`;
+
+export const UP_FS = `${HEAD}
+in vec2 vUv;
+uniform sampler2D uTex;  // the smaller, blurrier level
+uniform sampler2D uBase; // this level
+uniform vec2 uTexel;
+uniform float uSpread;
+out vec4 o;
+void main(){
+    vec2 t = uTexel;
+    vec3 s = texture(uTex, vUv).rgb * 4.;
+    s += (texture(uTex, vUv + vec2(t.x, 0.)).rgb + texture(uTex, vUv - vec2(t.x, 0.)).rgb
+        + texture(uTex, vUv + vec2(0., t.y)).rgb + texture(uTex, vUv - vec2(0., t.y)).rgb) * 2.;
+    s += texture(uTex, vUv + t).rgb + texture(uTex, vUv - t).rgb
+        + texture(uTex, vUv + vec2(t.x, -t.y)).rgb + texture(uTex, vUv + vec2(-t.x, t.y)).rgb;
+    o = vec4(texture(uBase, vUv).rgb + s / 16. * uSpread, 1.);
+}`;
+
+// Final grade: lens (aberration, flare, vignette), ACES tone map, film grain.
+export const FINAL_FS = `${HEAD}
+in vec2 vUv;
+uniform sampler2D uScene;
+uniform sampler2D uBloom;
+uniform vec2 uRes;
+uniform vec2 uSunUv;
+uniform float uAspect, uNight, uTime, uExposure, uFade, uBloomK, uStreakK, uGrain, uFlare, uSunR;
+out vec4 o;
+float hash12(vec2 p){
+    vec3 p3 = fract(vec3(p.xyx) * .1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+vec3 fit(vec3 v){
+    vec3 a = v * (v + .0245786) - .000090537;
+    vec3 b = v * (.983729 * v + .4329510) + .238081;
+    return a / b;
+}
+vec3 aces(vec3 c){
+    const mat3 inM = mat3(.59719, .07600, .02840, .35458, .90834, .13383, .04823, .01566, .83777);
+    const mat3 outM = mat3(1.60475, -.10208, -.00327, -.53108, 1.10813, -.07276, -.07367, -.00605, 1.07602);
+    return clamp(outM * fit(inM * c), 0., 1.);
+}
+float ring(vec2 p, vec2 c, float r, float w){
+    return exp(-pow((length(p - c) - r) / w, 2.));
+}
+void main(){
+    vec2 c = vUv - .5;
+    vec2 ca = vec2(c.x * uAspect, c.y);
+    float r2 = dot(ca, ca);
+    // Slight lateral chromatic aberration, growing toward the corners.
+    vec2 shift = c * r2 * .0030;
+    vec3 col = vec3(texture(uScene, vUv + shift).r, texture(uScene, vUv).g, texture(uScene, vUv - shift).b);
+    vec3 bloom = vec3(texture(uBloom, vUv + shift * 2.).r, texture(uBloom, vUv).g, texture(uBloom, vUv - shift * 2.).b);
+    col = mix(col, bloom, uBloomK);
+
+    // Anamorphic streak: a thin horizontal flare through the sun.
+    vec2 sd = (vUv - uSunUv) * vec2(uAspect, 1.);
+    float line = exp(-pow(sd.y / (uSunR * .06 + 1.1 / uRes.y), 2.)) / (1. + pow(sd.x / (uSunR * 5.5), 2.));
+    float soft = exp(-pow(sd.y / (uSunR * .55), 2.)) / (1. + pow(sd.x / (uSunR * 3.), 2.));
+    col += vec3(.50, .72, 1.) * (line * .30 + soft * .07) * uStreakK;
+
+    // Lens ghosts: only visible once the sun is off-centre.
+    vec2 sp = (uSunUv - .5) * vec2(uAspect, 1.);
+    float off = length(sp);
+    float vis = smoothstep(.04, .30, off) * smoothstep(1.5, .7, off) * uFlare;
+    if (vis > 0.) {
+        vec3 g = vec3(0.);
+        g += vec3(.30, .50, 1.) * exp(-pow(length(ca + sp * .42) / .050, 2.)) * .030;
+        g += vec3(1., .62, .30) * ring(ca, -sp * .85, .085, .005) * .007;
+        g += vec3(.40, .75, .70) * exp(-pow(length(ca + sp * 1.35) / .11, 2.)) * .008;
+        g += vec3(1., .80, .55) * exp(-pow(length(ca - sp * .35) / .022, 2.)) * .030;
+        g += vec3(.60, .70, 1.) * ring(ca, -sp * 1.9, .21, .008) * .006;
+        col += g * vis;
+    }
+
+    col *= uExposure;
+    // Vignette.
+    float v = smoothstep(.25, 1.25, r2 * 1.5);
+    col *= 1. - v * mix(.30, .62, uNight);
+
+    col = aces(col / .6);
+    col = pow(col, vec3(1. / 2.2));
+
+    // Film grain at 24 frames a second, strongest in the mid-tones.
+    float t = floor(uTime * 24.);
+    vec2 gp = gl_FragCoord.xy + vec2(t * 37.1, t * 91.7);
+    float n = hash12(gp) + hash12(gp + 19.19) - 1.;
+    float l = dot(col, vec3(.299, .587, .114));
+    col += n * uGrain * (.35 + .65 * (1. - abs(l * 2. - 1.)));
+    // Dither against banding in the dark gradients.
+    col += (hash12(gl_FragCoord.xy + 7.7) - .5) / 255.;
+
+    o = vec4(col * uFade, 1.);
+}`;

@@ -256,7 +256,8 @@
 .sg-dim {
     transition: opacity 0.35s ease;
 }
-.sg-stage.is-dimmed .sg-dim:not(.is-related) {
+.sg-stage.is-dimmed .sg-dim:not(.is-related),
+.sg-overlay.is-dimmed .sg-dim:not(.is-related) {
     opacity: 0.22;
 }
 .sg-stage.is-dimmed .sg-tether.is-related {
@@ -266,6 +267,103 @@
 /* The preview card shows the full title, so the moon's own label steps aside. */
 @media (min-width: 640px) {
     .sg-moon.is-hover .sg-moon-label {
+        opacity: 0;
+    }
+}
+
+/* ── Cinematic (WebGL) scene: canvas + a layer of labels and hit targets ── */
+.sg-stage.is-cinema {
+    background: #020308;
+}
+.sg-stage.is-cinema.is-light {
+    --sg-label: rgba(22, 20, 52, 0.9);
+    --sg-halo: rgba(255, 250, 244, 0.75);
+}
+.sg-gl-host {
+    position: absolute;
+    inset: 0;
+}
+.sg-stage .sg-gl {
+    z-index: 0;
+    pointer-events: none;
+}
+.sg-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    --sg-font: 11px;
+    animation: sg-enter 1.6s ease 0.5s both;
+}
+.sg-overlay:active {
+    cursor: grabbing;
+}
+.sg-node {
+    /* A circle centred on its body: the hit target and the focus ring. */
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: calc(var(--r) * 2);
+    height: calc(var(--r) * 2);
+    margin: calc(var(--r) * -1) 0 0 calc(var(--r) * -1);
+    border-radius: 50%;
+    outline: none;
+    cursor: pointer;
+    --r: 14px;
+}
+.sg-node:focus-visible {
+    box-shadow:
+        0 0 0 1.5px var(--sg-label-strong),
+        0 0 0 4px var(--sg-halo);
+}
+.sg-tag {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    white-space: nowrap;
+    pointer-events: none;
+    font-size: var(--sg-font);
+    line-height: 1.3;
+    color: var(--sg-label);
+    text-shadow:
+        0 0 2px var(--sg-halo),
+        0 0 5px var(--sg-halo),
+        0 1px 9px var(--sg-halo);
+    transition:
+        opacity 0.3s ease,
+        color 0.3s ease;
+}
+.sg-planet-node .sg-tag {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    /* Letter-spacing trails the last letter; pull the block back to centre. */
+    padding-left: 0.18em;
+}
+.sg-moon-node .sg-tag {
+    font-weight: 500;
+    letter-spacing: 0.02em;
+}
+.sg-sun-node .sg-tag {
+    font-size: calc(var(--sg-font) + 1px);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--sg-label-strong);
+}
+.sg-moon-node.is-hover .sg-tag,
+.sg-moon-node:focus-visible .sg-tag {
+    color: var(--sg-label-strong);
+    font-weight: 700;
+}
+@media (min-width: 640px) {
+    .sg-moon-node.is-hover .sg-tag {
         opacity: 0;
     }
 }
@@ -446,12 +544,14 @@
 @media (prefers-reduced-motion: reduce) {
     .sg-world,
     .sg-corona,
-    .sg-sun-rays {
+    .sg-sun-rays,
+    .sg-overlay {
         animation: none;
     }
     .sg-sky,
     .sg-body,
     .sg-dim,
+    .sg-tag,
     .sg-card,
     .sg-back {
         transition: none;

@@ -17,6 +17,9 @@ import './space/space.css';
 // theme(s) that RAW_LINKS connect them to. A post linked to two themes rides a
 // shared lane between both planets. scripts/check-graph.ts reads NODES and
 // RAW_LINKS from this file, so every post keeps `id` and `route` together.
+//
+// The scene is drawn in WebGL2 (./space/cinemaScene.ts). Browsers without it
+// get the 2D SVG version; add ?graph=2d to the address to see that one.
 
 interface GraphNode {
     id: string;
@@ -255,8 +258,28 @@ const buildMoonInfo = (): Record<string, MoonInfo> => {
 
 const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
 
+// True when this browser can run the WebGL scene: WebGL2 with float render
+// targets. The scene itself is loaded on demand (its own chunk).
+const wantsCinema = () => {
+    if (typeof window === 'undefined') return false;
+    if (/[?&]graph=2d\b/.test(window.location.search)) return false;
+    try {
+        const gl = document.createElement('canvas').getContext('webgl2');
+        if (!gl) return false;
+        const ok = !!(
+            gl.getExtension('EXT_color_buffer_float') ||
+            gl.getExtension('EXT_color_buffer_half_float')
+        );
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        return ok;
+    } catch {
+        return false;
+    }
+};
+
 const Blogs = () => {
     const stageRef = useRef<HTMLDivElement>(null);
+    const hostRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const svgRef = useRef<SVGSVGElement>(null);
     const cardRef = useRef<HTMLDivElement>(null);
@@ -269,6 +292,7 @@ const Blogs = () => {
     const [shown, setShown] = useState<string | null>(null);
     const [focused, setFocused] = useState<string | null>(null);
     const [loadedThumb, setLoadedThumb] = useState<string | null>(null);
+    const [cinema, setCinema] = useState(wantsCinema);
 
     const moonInfo = useMemo(buildMoonInfo, []);
     const touch = useMemo(
@@ -285,35 +309,61 @@ const Blogs = () => {
 
     useEffect(() => {
         const stage = stageRef.current;
-        const canvas = canvasRef.current;
-        const svg = svgRef.current;
         const card = cardRef.current;
-        if (!stage || !canvas || !svg || !card) return;
+        if (!stage || !card) return;
 
-        const engine = createSolarSystem({
+        const shared = {
             stage,
-            canvas,
-            svg,
             card,
             planets: PLANETS,
             moons: MOONS,
             colors: { dark: THEME_COLORS, light: THEME_COLORS_DUSK },
             isDark: isDarkRef.current,
             touch,
-            onHover: (id) => {
+            onHover: (id: string | null) => {
                 setHovered(id);
                 if (id) setShown(id);
             },
             onFocus: setFocused,
-            onNavigate: (route) => callbacks.current.navigate(route),
+            onNavigate: (route: string) => callbacks.current.navigate(route),
             onToggleTheme: () => callbacks.current.toggleTheme(),
-        });
-        engineRef.current = engine;
-        return () => {
-            engine.destroy();
-            engineRef.current = null;
         };
-    }, [touch]);
+
+        let engine: SolarSystem | null = null;
+        let cancelled = false;
+        if (cinema) {
+            const host = hostRef.current;
+            if (!host) return;
+            import('./space/cinemaScene')
+                .then(({ createCinemaSystem }) => {
+                    if (cancelled) return;
+                    engine = createCinemaSystem({
+                        ...shared,
+                        isDark: isDarkRef.current,
+                        host,
+                        onLost: () => setCinema(false),
+                    });
+                    if (engine) engineRef.current = engine;
+                    else setCinema(false);
+                })
+                .catch(() => {
+                    if (!cancelled) setCinema(false);
+                });
+        } else {
+            const canvas = canvasRef.current;
+            const svg = svgRef.current;
+            if (!canvas || !svg) return;
+            engine = createSolarSystem({ ...shared, canvas, svg });
+            engineRef.current = engine;
+        }
+        return () => {
+            cancelled = true;
+            engine?.destroy();
+            engineRef.current = null;
+            setHovered(null);
+            setFocused(null);
+        };
+    }, [touch, cinema]);
 
     useEffect(() => {
         isDarkRef.current = isDark;
@@ -385,16 +435,30 @@ const Blogs = () => {
             {/* Solar system */}
             <div
                 ref={stageRef}
-                className={`sg-stage ${isDark ? 'is-dark' : 'is-light'}`}
+                className={`sg-stage ${isDark ? 'is-dark' : 'is-light'}${
+                    cinema ? ' is-cinema' : ''
+                }`}
             >
-                <div className="sg-sky sg-sky-night" aria-hidden="true" />
-                <div className="sg-sky sg-sky-dusk" aria-hidden="true" />
-                <canvas ref={canvasRef} aria-hidden="true" />
-                <svg
-                    ref={svgRef}
-                    role="group"
-                    aria-label="Knowledge graph of every post, drawn as a solar system"
-                />
+                {cinema ? (
+                    <div ref={hostRef} className="sg-gl-host" />
+                ) : (
+                    <>
+                        <div
+                            className="sg-sky sg-sky-night"
+                            aria-hidden="true"
+                        />
+                        <div
+                            className="sg-sky sg-sky-dusk"
+                            aria-hidden="true"
+                        />
+                        <canvas ref={canvasRef} aria-hidden="true" />
+                        <svg
+                            ref={svgRef}
+                            role="group"
+                            aria-label="Knowledge graph of every post, drawn as a solar system"
+                        />
+                    </>
+                )}
 
                 <button
                     type="button"
