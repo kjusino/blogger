@@ -7,11 +7,17 @@
  * shared lane between its two planets. Positions are `start + speed * time`,
  * so the layout is the same on every load.
  *
+ * The graph exists at three scales, in a loop. Clicking a black hole in the
+ * sky leads out to the galaxy: Kenneth is its central black hole, each theme a
+ * star cluster in the disc, each post a bright star, a two-theme post a binary
+ * with one star in each cluster. Clicking that black hole zooms back in here.
+ *
  * Clicking the sun dives to the quantum level: the same graph as an atom. The
  * sun becomes the nucleus, each planet an electron orbital (a probability
  * cloud at the same distance), each moon an electron that jumps about inside
  * its orbital, and a two-theme post an entangled pair, one electron in each
- * orbital. Clicking the nucleus (or zooming hard into it) comes back.
+ * orbital. Clicking the nucleus (or zooming hard into it) wraps around to the
+ * galaxy.
  *
  * This file owns the model, the camera, the interactions and the HTML layer of
  * labels and hit targets (real focusable elements, positioned from the 3D
@@ -248,6 +254,17 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
     hint.setAttribute('aria-hidden', 'true');
     sunNode.el.appendChild(hint);
     const nucleusBody = makeBody(6, [1, 1, 1], [1, 1, 1], [0.3, 0.9, 0.3], 0);
+    const galaxyBody = makeBody(8, [1, 1, 1], [1, 1, 1], [0, 1, 0], 0);
+    // The two black holes of the solar system's far sky are doors to the
+    // galaxy: a hit target each, behind everything else.
+    const holeNodes = [0, 1].map(() => {
+        const node = makeNode('sg-hole-node', 'button', '');
+        node.el.setAttribute('aria-label', 'Black hole: travel out to the galaxy');
+        return node;
+    });
+    const holeHint = holeNodes[0].tag;
+    holeHint.className = 'sg-hint';
+    holeHint.setAttribute('aria-hidden', 'true');
     const sunBody = makeBody(0, [1, 1, 1], [1, 1, 1], [0.2, 0.96, 0.18], 0);
     const sun = { sx: 0, sy: 0, sr: 0, hover: 0, hovered: false };
 
@@ -607,11 +624,12 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
             if (event.sourceEvent) {
                 camTarget = null;
                 if (focused) setFocus(null, false);
-                // Zooming hard into the nucleus climbs back out to the cosmos.
+                // Zooming hard into the nucleus or the galaxy's black hole is the
+                // same as clicking it: on to the next level.
                 if (quantum && !diving && transform.k >= 5) {
                     const c = cameraNow();
                     const n = pointCam(0, 0);
-                    if (Math.hypot(c.x - n.x, c.y - n.y) * c.k < Math.min(W, H) * 0.3) dive(false);
+                    if (Math.hypot(c.x - n.x, c.y - n.y) * c.k < Math.min(W, H) * 0.3) travel(NEXT[level]);
                 }
             }
         });
@@ -791,19 +809,35 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
     });
     on(sunNode.el, 'mouseenter', () => (sun.hovered = true));
     on(sunNode.el, 'mouseleave', () => (sun.hovered = false));
-    // The sun is the way down to the quantum level; a click (or tap) on the
-    // nucleus is the way back up.
+    // The body at the centre is the way on to the next level: the galaxy's
+    // black hole zooms in to the solar system, the sun dives to the atom, and
+    // the nucleus wraps around to the galaxy.
     on(sunNode.el, 'click', (event: MouseEvent) => {
         event.stopPropagation();
         if (diving) skipDive();
-        else dive(!quantum);
+        else travel(NEXT[level]);
     });
     on(sunNode.el, 'keydown', (event: KeyboardEvent) => {
         if (isActivate(event)) {
             event.preventDefault();
             if (diving) skipDive();
-            else dive(!quantum);
+            else travel(NEXT[level]);
         }
+    });
+    // In the solar system, the black holes in the far sky lead out to the galaxy.
+    holeNodes.forEach((node, i) => {
+        const go = (event: Event) => {
+            event.stopPropagation();
+            if (diving) skipDive();
+            else if (level === SOLAR) travel(GALAXY, i);
+        };
+        on(node.el, 'click', go);
+        on(node.el, 'keydown', (event: KeyboardEvent) => {
+            if (isActivate(event)) {
+                event.preventDefault();
+                go(event);
+            }
+        });
     });
     // A click on empty space clears a preview and flies back out.
     on(overlay, 'click', () => {
@@ -821,7 +855,6 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
     on(window, 'keydown', (event: KeyboardEvent) => {
         if (event.key === 'Escape') {
             if (diving) skipDive();
-            else if (quantum && !hoveredMoon && !focused) dive(false);
             setHoverMoon(null);
             if (focused) setFocus(null);
         }
@@ -831,15 +864,48 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
     };
     reducedQuery.addEventListener?.('change', onReducedChange);
 
-    // ── The dive between the two levels ────────────────────────────────────
+    // ── Levels, and the shots that travel between them ─────────────────────
+    //
+    // The same graph at three scales, in a loop: galaxy -> solar system ->
+    // atom -> galaxy. A fourth (inside a proton, say) would be one more entry
+    // in each of these tables plus its own placement and drawing.
 
-    let quantum = false; // which level is being drawn
-    let diveT = 0; // 0 = cosmos, 1 = quantum
-    let diveTo = 0;
+    const GALAXY = 0;
+    const SOLAR = 1;
+    const ATOM = 2;
+    const NEXT = [SOLAR, ATOM, GALAXY]; // where each level's centre leads
+    const LEVELS = [
+        {
+            cls: 'is-galaxy',
+            thing: 'cluster',
+            action: 'zoom in to the solar system',
+            hint: opts.touch ? 'tap the black hole to zoom in' : 'click the black hole to zoom in',
+        },
+        {
+            cls: 'is-solar',
+            thing: 'planet',
+            action: 'dive to the quantum level',
+            hint: '',
+        },
+        {
+            cls: 'is-quantum',
+            thing: 'orbital',
+            action: 'travel out to the galaxy',
+            hint: opts.touch ? 'tap the nucleus to travel on' : 'click the nucleus to travel on',
+        },
+    ];
+
+    let level = SOLAR; // which level is being drawn
+    // True where posts are points scattered around their theme (stars in a
+    // cluster, electrons in an orbital) rather than moons on orbits.
+    let quantum = false;
+    let diveT = 0; // progress of the shot under way, 0..1; the level swaps at .5
+    let diveTo = SOLAR;
+    let diveFrom = SOLAR;
+    let diveHole = -1; // the sky black hole being fallen into, if any
     let diving = false;
     let hintTimer = 0;
     const DIVE_SECONDS = 3.8;
-    const RETURN_HINT = opts.touch ? 'tap the nucleus to return' : 'click the nucleus to return';
 
     const showHint = (text: string, ms: number) => {
         hint.textContent = text;
@@ -847,74 +913,93 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
         window.clearTimeout(hintTimer);
         hintTimer = window.setTimeout(() => hint.classList.remove('is-on'), ms);
     };
-    const describeSun = () => {
-        const action = quantum ? 'return to the solar system' : 'dive to the quantum level';
-        sunNode.el.title = opts.touch ? '' : quantum ? 'Click to return to the solar system' : 'Dive to the quantum level';
-        sunNode.el.setAttribute('aria-label', `Kenneth: ${action}`);
+    const describe = () => {
+        const info = LEVELS[level];
+        sunNode.el.title = opts.touch ? '' : info.action.charAt(0).toUpperCase() + info.action.slice(1);
+        sunNode.el.setAttribute('aria-label', `Kenneth: ${info.action}`);
+        planets.forEach((pl) => pl.node.el.setAttribute('aria-label', `${pl.def.label}: fly to this ${info.thing}`));
+        LEVELS.forEach((l, i) => overlay.classList.toggle(l.cls, i === level));
+        holeNodes.forEach((node) => {
+            node.el.tabIndex = level === SOLAR ? 0 : -1;
+        });
     };
-    describeSun();
+    describe();
 
-    // Swap the level at the bottom of the dive, behind the white-out.
-    const setQuantum = (on: boolean) => {
-        if (quantum === on) return;
-        quantum = on;
+    // Swap the level at the middle of the shot, behind the white-out or the dark.
+    const setLevel = (to: number) => {
+        if (level === to) return;
+        level = to;
+        quantum = to !== SOLAR;
         setHoverMoon(null);
         setHoverPlanet(null);
         if (focused) setFocus(null, false);
         camTarget = null;
         camVel.x.v = camVel.y.v = camVel.k.v = 0;
         applyCamera(overview());
-        overlay.classList.toggle('is-quantum', on);
-        planets.forEach((pl) =>
-            pl.node.el.setAttribute('aria-label', `${pl.def.label}: fly to this ${on ? 'orbital' : 'planet'}`),
-        );
-        describeSun();
-        if (on) seedElectrons();
+        describe();
+        if (quantum) seedElectrons();
     };
     const endDive = () => {
         diving = false;
+        diveHole = -1;
         overlay.classList.remove('is-diving');
-        if (quantum) showHint(RETURN_HINT, 5200);
+        if (LEVELS[level].hint) showHint(LEVELS[level].hint, 5200);
     };
-    const dive = (down: boolean) => {
-        if (diving || quantum === down) return;
-        diving = true;
-        diveTo = down ? 1 : 0;
-        window.clearTimeout(hintTimer);
-        hint.classList.remove('is-on');
-        setHoverMoon(null);
-        setHoverPlanet(null);
-        overlay.classList.add('is-diving');
+    const remember = (key: string) => {
         try {
-            window.localStorage.setItem('sg:dove', '1');
+            window.localStorage.setItem(key, '1');
         } catch {
             // Private mode: the hint simply shows again next time.
         }
     };
+    const recall = (key: string) => {
+        try {
+            return window.localStorage.getItem(key) === '1';
+        } catch {
+            return false;
+        }
+    };
+    const travel = (to: number, hole = -1) => {
+        if (diving || level === to) return;
+        diving = true;
+        diveT = 0;
+        diveFrom = level;
+        diveTo = to;
+        diveHole = hole;
+        window.clearTimeout(hintTimer);
+        hint.classList.remove('is-on');
+        holeHint.classList.remove('is-on');
+        setHoverMoon(null);
+        setHoverPlanet(null);
+        overlay.classList.add('is-diving');
+        remember(hole >= 0 ? 'sg:fell' : 'sg:dove');
+    };
     const skipDive = () => {
         if (!diving) return;
-        diveT = diveTo;
-        setQuantum(diveTo === 1);
+        diveT = 1;
+        setLevel(diveTo);
         endDive();
     };
     const stepDive = (dt: number) => {
         if (!diving) return;
-        const step = dt / (reduced ? 0.9 : DIVE_SECONDS);
-        diveT = diveTo > diveT ? Math.min(diveTo, diveT + step) : Math.max(diveTo, diveT - step);
-        setQuantum(diveT > 0.5);
-        if (diveT === diveTo) endDive();
+        diveT = Math.min(1, diveT + dt / (reduced ? 0.9 : DIVE_SECONDS));
+        if (diveT > 0.5) setLevel(diveTo);
+        if (diveT === 1) endDive();
     };
 
-    // A quiet, one-time pointer to the way down.
-    let seenDive = false;
-    try {
-        seenDive = window.localStorage.getItem('sg:dove') === '1';
-    } catch {
-        seenDive = false;
-    }
+    // Quiet, one-time pointers to the ways out of the solar system.
     const firstHint = window.setTimeout(() => {
-        if (!seenDive && !quantum && !diving && !destroyed) showHint(opts.touch ? 'tap the sun' : 'click the sun', 7000);
+        if (!recall('sg:dove') && level === SOLAR && !diving && !destroyed) {
+            showHint(opts.touch ? 'tap the sun' : 'click the sun', 7000);
+        }
     }, 3200);
+    const secondHint = window.setTimeout(() => {
+        if (!recall('sg:fell') && level === SOLAR && !diving && !destroyed) {
+            holeHint.textContent = opts.touch ? 'tap a black hole' : 'click a black hole';
+            holeHint.classList.add('is-on');
+            window.setTimeout(() => holeHint.classList.remove('is-on'), 8000);
+        }
+    }, 13000);
 
     // ── Electrons ──────────────────────────────────────────────────────────
 
@@ -1182,6 +1267,7 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
     let intro = reduced ? 1 : 0;
     const cosmosBodies: RenderBody[] = [sunBody, ...planets.map((p) => p.body), ...moons.map((m) => m.body)];
     const quantumBodies: RenderBody[] = [nucleusBody, ...electrons.map((e) => e.body)];
+    const galaxyBodies: RenderBody[] = [galaxyBody, ...electrons.map((e) => e.body)];
     const orbitals = new Float32Array(24);
     const orbitalColors = new Float32Array(18);
 
@@ -1194,7 +1280,7 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
             planet.z = planet.radius * Math.sin(planet.theta);
         });
         moons.forEach((moon, i) => {
-            const j = reduced ? 0 : 1.4;
+            const j = reduced || level !== ATOM ? 0 : 1.4; // electrons tremble; stars do not
             const e = moon.e;
             moon.x = e.owner.x + e.ox + j * Math.sin(clock * 5.1 + i * 2.3);
             moon.z = e.owner.z + e.oz + j * Math.cos(clock * 4.3 + i * 1.7);
@@ -1240,9 +1326,12 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
     ];
     const holes = new Float32Array(8);
     const holeDirs = new Float32Array(4);
-    const placeHoles = (t: number) => {
+    // `grow` and `pull` are the fall into one of them (`diveHole`): it swells
+    // until its shadow covers the sky, sliding to the middle of the frame.
+    const placeHoles = (t: number, k: number, offX: number, offY: number, grow: number, pull: number) => {
         const aspect = W / H;
         const shown = Math.min(0.36, 0.78 / aspect); // half the plate height on screen
+        const scale = shown / Math.pow(Math.max(k, 1e-3), 0.06); // plate units per half screen height
         HOLE_PATHS.forEach((h, i) => {
             const rx = h.fx * shown * aspect;
             const ry = h.fy * shown;
@@ -1257,6 +1346,17 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
             const l = Math.hypot(vx, vy) || 1;
             holeDirs[i * 2] = vx / l;
             holeDirs[i * 2 + 1] = vy / l;
+            if (level !== SOLAR) holes[i * 4 + 2] = 0; // the holes belong to the solar system's sky
+            if (i === diveHole) {
+                holes[i * 4] += (offX - holes[i * 4]) * pull;
+                holes[i * 4 + 1] += (offY - holes[i * 4 + 1]) * pull;
+                holes[i * 4 + 2] *= grow;
+            }
+            // Its hit target, where the hole is on screen.
+            const sx = (((holes[i * 4] - offX) / scale / aspect) * 0.5 + 0.5) * W;
+            const sy = (0.5 - ((holes[i * 4 + 1] - offY) / scale) * 0.5) * H;
+            setNode(holeNodes[i], sx, sy, Math.max(18, ((h.size / scale) * H) / 2 * 3), 0);
+            if (i === 0) holeHint.style.transform = `translate(-50%, ${(((h.size / scale) * H) / 2 * 2 + 12).toFixed(1)}px)`;
         });
     };
 
@@ -1311,8 +1411,8 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
         sun.sy = q.y;
         sun.sr = sunR * q.s;
         sun.hover += ((sun.hovered ? 1 : 0) - sun.hover) * ease;
-        const core = quantum ? nucleusBody : sunBody;
-        core.radius = sunR;
+        const core = level === GALAXY ? galaxyBody : level === ATOM ? nucleusBody : sunBody;
+        core.radius = level === GALAXY ? sunR * 0.5 : sunR;
         core.depth = q.depth;
         core.pixelRadius = sun.sr * pixelRatio;
         core.spin = clock * (quantum ? 0.11 : 0.012);
@@ -1509,7 +1609,7 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
         intro = Math.min(1, intro + dt / 2.6);
 
         stepDive(dt);
-        if (quantum) stepElectrons(dt);
+        if (level === ATOM) stepElectrons(dt);
         place();
         stepCamera(dt);
 
@@ -1518,23 +1618,41 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
         const c = cameraNow();
         const open = 1 - Math.pow(1 - intro, 3);
         let k = c.k * (0.9 + 0.1 * open);
-        // The dive: push into the sun until it fills the frame and whites
-        // out; the atom then grows out of the centre of that light. Coming
-        // back is the same shot in reverse. `near` is 1 at the changeover.
+        // The shot between two levels. `near` is 0 at either end and 1 at the
+        // changeover, where the picture is all light or all dark:
+        //   sun -> atom      push into the sun until it whites out; the atom
+        //                    grows out of the middle of that light
+        //   nucleus -> galaxy  push into the nucleus the same way; the light
+        //                    becomes the galaxy's core as the camera pulls back
+        //   galaxy -> solar  fall into the central black hole's shadow; the
+        //                    solar system grows out of the dark
+        //   sky hole -> galaxy  the hole swells until its shadow covers the
+        //                    sky; the camera pulls back from the dark
         const near = diveT < 0.5 ? diveT * 2 : (1 - diveT) * 2;
         let flash = 0;
         let fade = smooth(0, 0.55, intro);
-        if (near > 0) {
+        let holeGrow = 1;
+        let holePull = 0;
+        if (near > 0 && diving) {
+            const light = diveFrom === ATOM || (diveFrom === SOLAR && diveTo === ATOM);
             if (reduced) {
                 fade *= 1 - smooth(0.1, 0.95, near);
             } else {
-                const centre = pointCam(0, 0);
-                const pull = smooth(0, 0.6, near);
-                c.x += (centre.x - c.x) * pull;
-                c.y += (centre.y - c.y) * pull;
+                const leaving = diveT < 0.5;
                 const e = near * near * (3 - 2 * near);
-                k *= quantum ? Math.exp(-e * e * 1.9) : Math.exp(e * e * 3.7);
-                flash = 2.6 * Math.pow(near, 6);
+                if (leaving && diveHole >= 0) {
+                    holeGrow = Math.exp(e * e * 5.4);
+                    holePull = smooth(0, 0.8, near);
+                } else {
+                    const centre = pointCam(0, 0);
+                    const pull = smooth(0, 0.6, near);
+                    c.x += (centre.x - c.x) * pull;
+                    c.y += (centre.y - c.y) * pull;
+                    if (leaving) k *= Math.exp(e * e * 3.7);
+                    else k *= level === GALAXY ? Math.exp(e * e * 2.1) : Math.exp(-e * e * 1.9);
+                }
+                if (light) flash = 2.6 * Math.pow(near, 6);
+                else fade *= 1 - smooth(0.5, 0.97, near);
             }
         }
         const drift = reduced ? 0 : 1;
@@ -1543,8 +1661,10 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
             Math.asin(tiltS * (1 - 0.18 * smooth(1, 2.8, c.k))) + drift * 0.012 * Math.sin(clock * 0.05 + 2);
         setCamera(c.x, c.y, k, az, el);
 
+        const skyX = (c.x * 0.055 * 0.72) / H + az * 0.6;
+        const skyY = (-c.y * 0.055 * 0.72) / H + (el - Math.asin(tiltS)) * 0.6;
         updateBodies(dt);
-        placeHoles(clock);
+        placeHoles(clock, k, skyX, skyY, holeGrow, holePull);
         buildLines();
         positionCard();
 
@@ -1553,9 +1673,11 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
             let far = 1;
             for (let i = 0; i < n; i++) {
                 const pl = planets[i];
-                orbitals[i * 4] = pl.radius;
-                orbitals[i * 4 + 1] = pl.theta;
-                orbitals[i * 4 + 2] = i % 4; // s, p, d, f
+                // Atom: the orbital's radius, lobe angle and kind (s, p, d, f).
+                // Galaxy: where the cluster is, and how big.
+                orbitals[i * 4] = level === GALAXY ? pl.x : pl.radius;
+                orbitals[i * 4 + 1] = level === GALAXY ? pl.z : pl.theta;
+                orbitals[i * 4 + 2] = level === GALAXY ? planetR * 2.2 + 12 + moonStep * pl.levels : i % 4;
                 orbitals[i * 4 + 3] = (0.25 + 0.75 * pl.dim) * (1 + 0.5 * pl.hover);
                 const col = linDark[pl.def.id];
                 orbitalColors[i * 3] = col[0];
@@ -1571,19 +1693,17 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
             clock,
             fade,
             flash,
-            quantum,
+            level,
+            galaxySpin: simTime * 0.012,
             orbitals,
             orbitalColors,
             orbitalCount: Math.min(planets.length, 6),
             orbitalMax,
             camera: cam,
-            bodies: quantum ? quantumBodies : cosmosBodies,
+            bodies: level === GALAXY ? galaxyBodies : level === ATOM ? quantumBodies : cosmosBodies,
             lines,
             lineVertices: lineVerts,
-            skyOffset: [
-                (c.x * 0.055 * 0.72) / H + az * 0.6,
-                (-c.y * 0.055 * 0.72) / H + (el - Math.asin(tiltS)) * 0.6,
-            ],
+            skyOffset: [skyX, skyY],
             skyZoom: k,
             holes,
             holeDirs,
@@ -1655,6 +1775,7 @@ export const createCinemaSystem = (opts: CinemaOptions): SolarSystem | null => {
             cancelAnimationFrame(raf);
             window.clearTimeout(hintTimer);
             window.clearTimeout(firstHint);
+            window.clearTimeout(secondHint);
             ro.disconnect();
             io?.disconnect();
             disposers.forEach((d) => d());

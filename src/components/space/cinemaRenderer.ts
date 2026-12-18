@@ -17,6 +17,7 @@ import {
     FULLSCREEN_VS,
     LINE_FS,
     LINE_VS,
+    GALAXY_FS,
     ORBITAL_FS,
     PLATE_FS,
     SKY_FS,
@@ -36,7 +37,7 @@ export interface RenderCamera {
 }
 
 export interface RenderBody {
-    type: number; // 0 sun, 1 rock, 2 gas giant, 3 ringed, 4 ocean, 5 moon, 6 nucleus, 7 electron
+    type: number; // 0 sun, 1 rock, 2 gas giant, 3 ringed, 4 ocean, 5 moon, 6 nucleus, 7 electron or star, 8 galactic black hole
     center: Vec3;
     radius: number;
     colorA: Vec3; // linear rgb
@@ -65,8 +66,11 @@ export interface RenderFrame {
     holes: Float32Array; // 8 floats
     holeDirs: Float32Array; // 4 floats
     swallow: number; // 1 = the holes eat stars, 0 = they only bend light
-    // The quantum level: the sky and stars give way to electron orbitals.
-    quantum: boolean;
+    // 0 = galaxy, 1 = solar system, 2 = atom. Each has its own backdrop: the
+    // galaxy's disc, the starry sky, or the atom's electron orbitals. In the
+    // galaxy, `orbitals` holds each cluster's x, z, size and brightness.
+    level: number;
+    galaxySpin: number;
     orbitals: Float32Array; // per orbital: radius, lobe angle, lobe pairs, brightness
     orbitalColors: Float32Array; // per orbital: linear rgb
     orbitalCount: number;
@@ -86,7 +90,7 @@ export interface CinemaRenderer {
 export const LINE_STRIDE = 10; // floats per guide-line vertex
 
 // How far past its radius each kind of body draws (glow, rings, corona).
-const MARGINS: Record<number, number> = { 0: 6, 3: 2.6, 4: 1.5, 6: 3.4, 7: 5 };
+const MARGINS: Record<number, number> = { 0: 6, 3: 2.6, 4: 1.5, 6: 3.4, 7: 5, 8: 7 };
 
 interface Target {
     fbo: WebGLFramebuffer;
@@ -244,6 +248,7 @@ export const createCinemaRenderer = (
     const pPlate = makeProgram(FULLSCREEN_VS, PLATE_FS, ['aPos']);
     const pSky = makeProgram(FULLSCREEN_VS, SKY_FS, ['aPos']);
     const pOrb = makeProgram(FULLSCREEN_VS, ORBITAL_FS, ['aPos']);
+    const pGalaxy = makeProgram(FULLSCREEN_VS, GALAXY_FS, ['aPos']);
     const pStar = makeProgram(STAR_VS, STAR_FS, ['aStar', 'aLight']);
     const pLine = makeProgram(LINE_VS, LINE_FS, ['aP', 'aCol', 'aLine']);
     const pBody = makeProgram(BODY_VS, BODY_FS, ['aPos']);
@@ -441,7 +446,9 @@ export const createCinemaRenderer = (
 
         // 1. Sky: deep space, or at the quantum level the atom's orbitals
         gl.disable(gl.BLEND);
-        if (frame.quantum) {
+        const atom = frame.level === 2;
+        const galaxy = frame.level === 0;
+        if (atom) {
             toTarget(orb, orb.w, orb.h);
             gl.useProgram(pOrb.program);
             const uo = pOrb.uniforms;
@@ -460,28 +467,54 @@ export const createCinemaRenderer = (
             drawQuad();
         }
         toTarget(scene, pw, ph);
+        if (galaxy) {
+            gl.useProgram(pGalaxy.program);
+            const ug = pGalaxy.uniforms;
+            bindTex(0, plateA.tex, ug.uPlateA);
+            bindTex(1, plateB.tex, ug.uPlateB);
+            gl.uniform1f(ug.uAspect, aspect);
+            gl.uniform1f(ug.uTanY, cam.tanY);
+            gl.uniform1f(ug.uGalR, frame.orbitalMax * 1.42);
+            gl.uniform1f(ug.uSpin, frame.galaxySpin);
+            v3(ug.uCam, cam.pos);
+            v3(ug.uRight, cam.right);
+            v3(ug.uUp, cam.up);
+            v3(ug.uFwd, cam.fwd);
+            gl.uniform3f(
+                ug.uBh,
+                ((frame.sunScreen[0] / cssW) * 2 - 1) * aspect,
+                1 - (frame.sunScreen[1] / cssH) * 2,
+                (frame.sunScreenRadius / cssH) * 2 * 0.5,
+            );
+            gl.uniform1i(ug.uOrbN, frame.orbitalCount);
+            gl.uniform4fv(ug['uOrb[0]'], frame.orbitals);
+            gl.uniform3fv(ug['uOrbCol[0]'], frame.orbitalColors);
+            drawQuad();
+        }
         gl.useProgram(pSky.program);
         setSky(pSky, frame, aspect);
         bindTex(0, plateA.tex, pSky.uniforms.uPlateA);
         bindTex(1, plateB.tex, pSky.uniforms.uPlateB);
         bindTex(2, orb.tex, pSky.uniforms.uOrbTex);
-        gl.uniform1f(pSky.uniforms.uQuantum, frame.quantum ? 1 : 0);
+        gl.uniform1f(pSky.uniforms.uQuantum, atom ? 1 : 0);
         gl.uniform2f(
             pSky.uniforms.uSun,
             ((frame.sunScreen[0] / cssW) * 2 - 1) * aspect,
             1 - (frame.sunScreen[1] / cssH) * 2,
         );
         gl.uniform1f(pSky.uniforms.uSunSize, (frame.sunScreenRadius / cssH) * 2);
-        drawQuad();
+        if (!galaxy) drawQuad();
 
         // 2. Stars
         gl.enable(gl.BLEND);
-        if (!frame.quantum) {
+        if (!atom) {
             gl.blendFunc(gl.ONE, gl.ONE);
             gl.useProgram(pStar.program);
             setSky(pStar, frame, aspect);
             bindTex(0, plateA.tex, pStar.uniforms.uPlateA);
             gl.uniform1f(pStar.uniforms.uDpr, ratio);
+            // Around the galaxy the field stars are few and faint.
+            gl.uniform1f(pStar.uniforms.uStarGain, galaxy ? 0.4 : 1);
             gl.bindVertexArray(starVao);
             gl.drawArrays(gl.POINTS, 0, starCount);
         }
@@ -578,8 +611,8 @@ export const createCinemaRenderer = (
         gl.uniform1f(uf.uTime, frame.clock);
         gl.uniform1f(uf.uExposure, 1);
         gl.uniform1f(uf.uFade, frame.fade);
-        gl.uniform1f(uf.uBloomK, 0.3 / down.length);
-        gl.uniform1f(uf.uStreakK, frame.quantum ? 0.3 : 1);
+        gl.uniform1f(uf.uBloomK, (galaxy ? 0.2 : 0.3) / down.length);
+        gl.uniform1f(uf.uStreakK, frame.level === 1 ? 1 : 0.3);
         gl.uniform1f(uf.uFlash, frame.flash);
         gl.uniform1f(uf.uGrain, 0.038);
         gl.uniform1f(uf.uFlare, 1);
