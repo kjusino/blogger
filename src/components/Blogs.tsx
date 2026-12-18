@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext';
 import allData from '../articles/allData';
@@ -251,7 +251,6 @@ const buildMoonInfo = (): Record<string, MoonInfo> => {
 
 // ── Component ────────────────────────────────────────────────────────────────
 
-const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
 
 // True when this browser can run the WebGL scene: WebGL2 with float render
 // targets. The scene itself is loaded on demand (its own chunk).
@@ -270,6 +269,18 @@ const wantsCinema = () => {
     } catch {
         return false;
     }
+};
+
+const VISUALLY_HIDDEN: CSSProperties = {
+    position: 'absolute',
+    width: 1,
+    height: 1,
+    padding: 0,
+    margin: -1,
+    overflow: 'hidden',
+    clip: 'rect(0 0 0 0)',
+    whiteSpace: 'nowrap',
+    border: 0,
 };
 
 const Blogs = () => {
@@ -387,47 +398,10 @@ const Blogs = () => {
                 alignSelf: 'stretch',
             }}
         >
-            {/* Header */}
-            <div
-                style={{
-                    padding: '22px 40px 14px',
-                    borderBottom: '1px solid var(--border-subtle)',
-                    flexShrink: 0,
-                }}
-            >
-                <div
-                    style={{
-                        fontSize: '10px',
-                        fontWeight: 700,
-                        letterSpacing: '0.14em',
-                        textTransform: 'uppercase',
-                        color: 'var(--accent)',
-                        marginBottom: 8,
-                        fontFamily: FONT,
-                    }}
-                >
-                    Knowledge Graph
-                </div>
-                <h1
-                    style={{
-                        margin: 0,
-                        fontSize: '26px',
-                        fontWeight: 700,
-                        fontFamily: FONT,
-                        color: 'var(--text-bright)',
-                        letterSpacing: '-0.02em',
-                    }}
-                >
-                    All Writing
-                </h1>
-                <p
-                    style={{
-                        margin: '7px 0 0',
-                        fontSize: '12px',
-                        color: 'var(--text-muted)',
-                        fontFamily: FONT,
-                    }}
-                >
+            {/* Title and hint, for screen readers and search engines only. */}
+            <div style={VISUALLY_HIDDEN}>
+                <h1>All Writing</h1>
+                <p>
                     {touch
                         ? 'Tap a planet to fly there · Tap a moon to preview, again to read · Tap the sun to switch theme'
                         : 'Drag to explore · Scroll to zoom · Click a planet to fly to it · Hover a moon to preview, click to read · Click the sun to switch theme'}
