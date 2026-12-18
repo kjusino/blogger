@@ -268,6 +268,8 @@ export const Session = () => {
     const [stats, setStats] = useState({ right: 0, again: 0 });
     // Looking back at an earlier card: its index, or null when on the current one.
     const [view, setView] = useState<number | null>(null);
+    // How each answered position went, for the circles: right or missed.
+    const [results, setResults] = useState<Record<number, 'right' | 'again'>>({});
 
     useEffect(() => {
         if (initial.some((l) => l.card.kind === 'code')) warmPython();
@@ -288,6 +290,7 @@ export const Session = () => {
         save(next);
         if (g === 1) setQueue((q) => [...q, current]);
         setStats((s) => (g === 1 ? { ...s, again: s.again + 1 } : { ...s, right: s.right + 1 }));
+        setResults((r) => ({ ...r, [pos]: g === 1 ? 'again' : 'right' }));
         setPos((p) => p + 1);
         window.scrollTo({ top: 0 });
     };
@@ -300,6 +303,14 @@ export const Session = () => {
 
     // Skip the card in front of you: it moves to the end of the session,
     // ungraded, and the next card slides in.
+    // Tapping a circle: an answered card opens to look back at; an upcoming
+    // one is brought forward to answer now.
+    const pick = (i: number) => {
+        if (i < pos) return go(i);
+        if (i > pos) setQueue((q) => [...q.slice(0, pos), q[i], ...q.slice(pos, i), ...q.slice(i + 1)]);
+        go(null);
+    };
+
     const skip = () => {
         setQueue((q) => [...q.slice(0, pos), ...q.slice(pos + 1), q[pos]]);
         window.scrollTo({ top: 0 });
@@ -319,9 +330,21 @@ export const Session = () => {
                     </span>
                 )}
             </div>
-            <div className="lr-bar is-session">
-                <span style={{ width: `${queue.length ? (100 * pos) / queue.length : 100}%` }} />
-            </div>
+            {!done && queue.length > 0 && (
+                <Dots
+                    label="Questions in this session"
+                    current={view ?? pos}
+                    onPick={pick}
+                    items={queue.map((l, i) => {
+                        const r = results[i];
+                        return {
+                            key: `${l.card.id}-${i}`,
+                            cls: r === 'right' ? 'is-learned' : r === 'again' ? 'is-due' : 'is-new',
+                            label: r === 'right' ? 'Right' : r === 'again' ? 'Missed, coming back' : i === pos ? 'Now' : 'Up next',
+                        };
+                    })}
+                />
+            )}
 
             {queue.length === 0 ? (
                 <div className="lr-finished">
@@ -392,6 +415,35 @@ const CardPane = ({ card, onDone }: { card: Card; onDone: (g: Grade) => void }) 
     <div className={`lr-split${card.source?.embed ? ' has-reader' : ''}`}>
         {card.source?.embed && <Reader source={card.source} />}
         <CardView card={card} onDone={onDone} />
+    </div>
+);
+
+
+// One numbered circle per question: where you are, how each went, and a
+// way to jump to any of them. Used by daily sessions and section practice.
+const Dots = ({
+    items,
+    current,
+    onPick,
+    label,
+}: {
+    items: { key: string; cls: string; label: string }[];
+    current: number;
+    onPick: (i: number) => void;
+    label: string;
+}) => (
+    <div className="lr-dots" aria-label={label}>
+        {items.map((d, i) => (
+            <button
+                key={d.key}
+                className={`lr-dot ${d.cls}${i === current ? ' is-current' : ''}`}
+                onClick={() => onPick(i)}
+                aria-label={`Question ${i + 1}: ${d.label}`}
+                aria-current={i === current}
+            >
+                {i + 1}
+            </button>
+        ))}
     </div>
 );
 
@@ -477,22 +529,15 @@ export const Practice = () => {
                     {index + 1} / {items.length}
                 </span>
             </div>
-            <div className="lr-dots" role="tablist" aria-label={`Questions in ${topic?.title}`}>
-                {items.map((l, i) => {
+            <Dots
+                label={`Questions in ${topic?.title}`}
+                current={index}
+                onPick={goTo}
+                items={items.map((l) => {
                     const st = status(progress.cards[l.card.id], now);
-                    return (
-                        <button
-                            key={l.card.id}
-                            className={`lr-dot ${st.cls}${i === index ? ' is-current' : ''}`}
-                            onClick={() => goTo(i)}
-                            aria-label={`Question ${i + 1}: ${st.label}`}
-                            aria-current={i === index}
-                        >
-                            {i + 1}
-                        </button>
-                    );
+                    return { key: l.card.id, cls: st.cls, label: st.label };
                 })}
-            </div>
+            />
             <SessionNav
                 index={index}
                 total={items.length}
