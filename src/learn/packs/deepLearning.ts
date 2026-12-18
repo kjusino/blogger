@@ -20,6 +20,46 @@ const autograd = d2l('Automatic Differentiation', 'chapter_preliminaries/autogra
 const linreg = d2l('Linear Regression', 'chapter_linear-regression/index.html');
 const softmax = d2l('Softmax Regression', 'chapter_linear-classification/softmax-regression.html');
 
+// The exact subsection each card practises. D2L allows its pages to be
+// embedded, so the session shows the section itself next to the problem.
+const sec = (path: string, anchor: string, num: string, title: string) => ({
+    label: `D2L §${num} ${title}`,
+    url: `${D2L}/${path}#${anchor}`,
+    embed: true,
+});
+const s_shape = sec('chapter_preliminaries/ndarray.html', 'shape', '1.1.1.1', 'Shape');
+const s_red = sec('chapter_preliminaries/linear-algebra.html', 'sec-lin-alg-reduction', '1.3.2.2', 'Reductions Along Axes');
+const s_keep = sec('chapter_preliminaries/linear-algebra.html', 'sec-lin-alg-non-reduction', '1.3.2.3', 'Keeping the Reduced Axis');
+const s_bc = sec('chapter_preliminaries/ndarray.html', 'sec-broadcasting', '1.1.3.2', 'Broadcasting');
+const s_mm = sec('chapter_preliminaries/linear-algebra.html', 'matrixmatrix-products', '1.3.3.3', 'Matrix–Matrix Products');
+const s_reshape = sec('chapter_preliminaries/ndarray.html', 'reshaping', '1.1.2.1', 'Reshaping');
+const s_index = sec('chapter_preliminaries/ndarray.html', 'indexing-and-slicing', '1.1.2.2', 'Indexing and Slicing');
+const s_rules = sec('chapter_preliminaries/calculus.html', 'rules-of-differentiation', '1.4.1.2', 'Rules of Differentiation');
+const s_chain = sec('chapter_preliminaries/calculus.html', 'sec-calculus-chain-rule', '1.4.3', 'The Chain Rule');
+const s_partial = sec('chapter_preliminaries/calculus.html', 'partial-derivatives', '1.4.2.1', 'Partial Derivatives');
+const s_fd = sec('chapter_preliminaries/calculus.html', 'numerical-precision-limits-of-finite-differences', '1.4.2.2', 'Limits of Finite Differences');
+const s_back = sec('chapter_preliminaries/autograd.html', 'the-backward-pass', '1.5.1.2', 'The Backward Pass');
+const s_repeat = sec('chapter_preliminaries/autograd.html', 'repeated-backward-passes', '1.5.1.3', 'Repeated Backward Passes');
+const s_nograd = sec('chapter_preliminaries/autograd.html', 'disabling-gradient-tracking', '1.5.2.2', 'Disabling Gradient Tracking');
+const s_fwdrev = sec('chapter_preliminaries/autograd.html', 'sec-autograd-fwd-rev', '1.5.4', 'Forward and Reverse Mode');
+const s_sqloss = sec('chapter_linear-regression/linear-regression.html', 'sec-linear-regression-loss-function', '2.1.1.3', 'The Squared Loss');
+const s_normal = sec('chapter_linear-regression/linear-regression.html', 'sec-linear-regression-analytic-solution', '2.1.2.1', 'The Normal Equations');
+const s_msgd = sec('chapter_linear-regression/linear-regression.html', 'sec-linear-regression-minibatch-sgd', '2.1.2.3', 'Minibatch SGD');
+const s_grad = sec('chapter_linear-regression/linear-regression-scratch.html', 'the-gradient', '2.3.1.4', 'The Gradient');
+const s_update = sec('chapter_linear-regression/linear-regression-scratch.html', 'the-update', '2.3.2.1', 'The Update');
+const s_minib = sec('chapter_linear-regression/linear-regression-scratch.html', 'minibatches', '2.3.2.2', 'Minibatches');
+const s_loop = sec('chapter_linear-regression/linear-regression-scratch.html', 'the-training-loop', '2.3.2.3', 'The Training Loop');
+const s_fc = sec('chapter_linear-regression/linear-regression-concise.html', 'the-fully-connected-layer', '2.5.1', 'The Fully Connected Layer');
+const s_fwloop = sec('chapter_linear-regression/linear-regression-concise.html', 'training-with-framework-components', '2.5.4', 'Training with Framework Components');
+const s_softmax = sec('chapter_linear-classification/softmax-regression.html', 'sec-softmax-operation', '3.1.1.3', 'The Softmax');
+const s_overflow = sec('chapter_linear-classification/softmax-regression-concise.html', 'overflow', '3.3.1.2', 'Overflow');
+const s_ce = sec('chapter_linear-classification/softmax-regression.html', 'sec-softmax-regression-loss-func', '3.1.2', 'The Cross-Entropy Loss');
+const s_cegrad = sec('chapter_linear-classification/softmax-regression.html', 'sec-softmax-and-derivatives', '3.1.2.2', 'The Gradient');
+const s_entropy = sec('chapter_linear-classification/softmax-regression.html', 'sec-info-theory-basics', '3.1.2.3', 'Entropy and Cross-Entropy');
+const s_logits = sec('chapter_linear-classification/softmax-regression-concise.html', 'two-uses-of-the-logits', '3.3.2.1', 'Two Uses of the Logits');
+const s_celoss = sec('chapter_linear-classification/softmax-regression-concise.html', 'the-cross-entropy-loss', '3.3.3.2', 'The Cross-Entropy Loss');
+const s_stable = sec('chapter_linear-classification/softmax-regression-concise.html', 'sec-softmax-implementation-revisited', '3.3.5.2', 'A Stable Cross-Entropy Loss');
+
 export const deepLearning: Pack = {
     id: 'deep-learning',
     title: 'Deep Learning',
@@ -49,7 +89,7 @@ export const deepLearning: Pack = {
                             tolerance: 0,
                             hints: ['Multiply the sizes of the dimensions.'],
                             explanation: 'numel() is the product of the shape: 2 × 3 × 4 = 24.',
-                            source: ndarray,
+                            source: s_shape,
                         },
                         {
                             id: 't-sum-dim1',
@@ -59,7 +99,7 @@ export const deepLearning: Pack = {
                             answer: [2, 4],
                             hints: ['Summing over a dimension removes it.', 'Dimension 1 is the one of size 3.'],
                             explanation: 'Reducing over dim=1 collapses the size-3 axis: (2, 3, 4) → (2, 4).',
-                            source: linalg,
+                            source: s_red,
                         },
                         {
                             id: 't-sum-keepdim',
@@ -70,7 +110,7 @@ export const deepLearning: Pack = {
                             hints: ['dim=-1 is the last axis.', 'keepdim keeps the reduced axis with size 1.'],
                             explanation:
                                 'keepdim=True keeps the summed axis as size 1, so the result still broadcasts against x: (2, 3, 1).',
-                            source: linalg,
+                            source: s_keep,
                         },
                         {
                             id: 't-sum-values',
@@ -80,7 +120,7 @@ export const deepLearning: Pack = {
                             answers: ['[3, 12]', '3, 12', 'tensor([3, 12])', '(3, 12)'],
                             hints: ['dim=1 sums across each row.'],
                             explanation: 'Each row is summed: 0+1+2 = 3 and 3+4+5 = 12.',
-                            source: linalg,
+                            source: s_red,
                         },
                     ],
                 },
@@ -96,7 +136,7 @@ export const deepLearning: Pack = {
                             answer: [3, 4],
                             hints: ['Size-1 axes stretch to match the other tensor.'],
                             explanation: 'Each size-1 axis stretches: (3, 1) and (1, 4) broadcast to (3, 4).',
-                            source: ndarray,
+                            source: s_bc,
                         },
                         {
                             id: 't-bc-2',
@@ -110,7 +150,7 @@ export const deepLearning: Pack = {
                             ],
                             explanation:
                                 'Aligned from the right, b is (1, 7, 1). Every axis is equal or 1, so the result takes the larger size in each: (8, 7, 6).',
-                            source: ndarray,
+                            source: s_bc,
                         },
                         {
                             id: 't-bc-error',
@@ -121,7 +161,7 @@ export const deepLearning: Pack = {
                             hints: ['Line up the shapes from the right: 4 against 3.'],
                             explanation:
                                 'From the right, 4 meets 3: they differ and neither is 1, so PyTorch raises a RuntimeError. b.unsqueeze(1), shape (3, 1), would broadcast.',
-                            source: ndarray,
+                            source: s_bc,
                         },
                         {
                             id: 't-bc-explain',
@@ -136,7 +176,7 @@ export const deepLearning: Pack = {
                                 'The result takes the larger size per axis',
                             ],
                             explanation: 'This rule is the same in NumPy and PyTorch.',
-                            source: ndarray,
+                            source: s_bc,
                         },
                         {
                             id: 't-bc-code',
@@ -155,7 +195,7 @@ export const deepLearning: Pack = {
                             ],
                             explanation:
                                 'Inserting size-1 axes lets broadcasting form every pair at once. The same trick, in PyTorch, is how attention scores and k-nearest-neighbour searches are computed.',
-                            source: ndarray,
+                            source: s_bc,
                         },
                     ],
                 },
@@ -171,7 +211,7 @@ export const deepLearning: Pack = {
                             answer: [5, 7],
                             hints: ['(n, k) @ (k, m) → (n, m).'],
                             explanation: 'The inner sizes (3) must match and disappear: (5, 3) @ (3, 7) → (5, 7).',
-                            source: linalg,
+                            source: s_mm,
                         },
                         {
                             id: 't-mm-batch',
@@ -182,7 +222,7 @@ export const deepLearning: Pack = {
                             hints: ['@ multiplies the last two axes and broadcasts the rest.'],
                             explanation:
                                 'matmul treats leading axes as a batch and broadcasts W across it: (10, 5, 3) @ (3, 7) → (10, 5, 7). This is exactly what nn.Linear does to a (batch, sequence, features) tensor.',
-                            source: linalg,
+                            source: s_mm,
                         },
                         {
                             id: 't-mm-bmm',
@@ -192,7 +232,7 @@ export const deepLearning: Pack = {
                             answer: [10, 5, 2],
                             hints: ['The batch axis (10) matches, so each pair is multiplied.'],
                             explanation: 'Pairwise over the batch: (5, 3) @ (3, 2) = (5, 2), ten times → (10, 5, 2).',
-                            source: linalg,
+                            source: s_mm,
                         },
                         {
                             id: 't-reshape',
@@ -202,7 +242,7 @@ export const deepLearning: Pack = {
                             answer: [4, 6],
                             hints: ['-1 means "whatever makes the count work". There are 24 numbers.'],
                             explanation: '24 numbers split into 4 rows leaves 6 per row: (4, 6).',
-                            source: ndarray,
+                            source: s_reshape,
                         },
                         {
                             id: 't-permute',
@@ -212,7 +252,7 @@ export const deepLearning: Pack = {
                             answer: [4, 2, 3],
                             hints: ['The new axis i is the old axis permute[i].'],
                             explanation: 'New order: old axis 2 (size 4), then 0 (size 2), then 1 (size 3) → (4, 2, 3).',
-                            source: ndarray,
+                            source: s_reshape,
                         },
                         {
                             id: 't-index',
@@ -222,7 +262,7 @@ export const deepLearning: Pack = {
                             answer: [2, 4],
                             hints: ['An integer index removes that axis; a slice keeps it.'],
                             explanation: 'x[:, 1] keeps axis 0, picks one entry of axis 1 (removing it), and keeps axis 2 → (2, 4).',
-                            source: ndarray,
+                            source: s_index,
                         },
                         {
                             id: 't-unsqueeze',
@@ -232,7 +272,7 @@ export const deepLearning: Pack = {
                             answer: [1, 3, 4],
                             hints: ['unsqueeze(i) inserts a size-1 axis at position i.'],
                             explanation: 'A new size-1 axis at the front: (1, 3, 4). This is how a single example becomes a batch of one.',
-                            source: ndarray,
+                            source: s_reshape,
                         },
                     ],
                 },
@@ -257,7 +297,7 @@ export const deepLearning: Pack = {
                             answer: 14,
                             hints: ['f′(x) = 6x + 2.'],
                             explanation: 'f′(x) = 6x + 2, so f′(2) = 14.',
-                            source: calculus,
+                            source: s_rules,
                         },
                         {
                             id: 'a-chain',
@@ -266,7 +306,7 @@ export const deepLearning: Pack = {
                             answer: 54,
                             hints: ['Outer: 3u², inner: u = 2x + 1 with u′ = 2.', 'At x = 1, u = 3.'],
                             explanation: 'f′(x) = 3(2x + 1)² · 2. At x = 1: 3 · 9 · 2 = 54.',
-                            source: calculus,
+                            source: s_chain,
                         },
                         {
                             id: 'a-sigmoid',
@@ -276,7 +316,7 @@ export const deepLearning: Pack = {
                             hints: ['σ′(x) = σ(x)(1 − σ(x)).', 'σ(0) = 0.5.'],
                             explanation:
                                 'σ′(x) = σ(x)(1 − σ(x)) = 0.5 · 0.5 = 0.25 at 0. That is its largest value, which is why deep stacks of sigmoids make gradients vanish.',
-                            source: calculus,
+                            source: s_rules,
                         },
                         {
                             id: 'a-partial',
@@ -285,7 +325,7 @@ export const deepLearning: Pack = {
                             answer: 8,
                             hints: ['Treat x as a constant.'],
                             explanation: '∂f/∂y = x + 2y = 2 + 6 = 8.',
-                            source: calculus,
+                            source: s_partial,
                         },
                         {
                             id: 'a-backprop-1',
@@ -295,7 +335,7 @@ export const deepLearning: Pack = {
                             answer: 42,
                             hints: ['∂L/∂w = ∂L/∂z · ∂z/∂w.', 'z = 7, ∂L/∂z = 2z, ∂z/∂w = x.'],
                             explanation: 'z = 7. ∂L/∂z = 2z = 14 and ∂z/∂w = x = 3, so ∂L/∂w = 42. That multiplication is backpropagation.',
-                            source: autograd,
+                            source: s_chain,
                         },
                     ],
                 },
@@ -311,7 +351,7 @@ export const deepLearning: Pack = {
                             answers: ['[2, 4, 6]', '[2., 4., 6.]', 'tensor([2., 4., 6.])', '2, 4, 6', '[2.0, 4.0, 6.0]'],
                             hints: ['y = Σ xᵢ², so ∂y/∂xᵢ = 2xᵢ.'],
                             explanation: 'The gradient of Σ xᵢ² is 2x = [2, 4, 6].',
-                            source: autograd,
+                            source: s_back,
                         },
                         {
                             id: 'a-accumulate',
@@ -322,7 +362,7 @@ export const deepLearning: Pack = {
                             hints: ['d(x²)/dx = 2x = 6 each time.', 'PyTorch adds new gradients to .grad.'],
                             explanation:
                                 'Gradients accumulate: 6 + 6 = 12. That is why every training step starts by zeroing them.',
-                            source: autograd,
+                            source: s_repeat,
                         },
                         {
                             id: 'a-zero-grad',
@@ -331,7 +371,7 @@ export const deepLearning: Pack = {
                             answers: ['opt.zero_grad()', 'opt.zero_grad(set_to_none=True)'],
                             hints: ['It is a method of the optimizer.'],
                             explanation: 'opt.zero_grad() resets .grad for every parameter the optimizer holds (to None by default).',
-                            source: autograd,
+                            source: s_repeat,
                         },
                         {
                             id: 'a-shape-grad',
@@ -340,7 +380,7 @@ export const deepLearning: Pack = {
                             answer: [64, 10],
                             hints: ['A gradient has one entry per parameter.'],
                             explanation: 'The gradient of a scalar with respect to W has W’s shape: (64, 10).',
-                            source: autograd,
+                            source: s_back,
                         },
                         {
                             id: 'a-no-grad',
@@ -351,7 +391,7 @@ export const deepLearning: Pack = {
                             hints: ['It is a context manager in the torch module.'],
                             explanation:
                                 'with torch.no_grad(): (or torch.inference_mode()) skips building the graph, saving memory and time when you only need outputs.',
-                            source: autograd,
+                            source: s_nograd,
                         },
                         {
                             id: 'a-numgrad-code',
@@ -367,7 +407,7 @@ export const deepLearning: Pack = {
                             hints: ['Build a vector e that is h in position i and 0 elsewhere.'],
                             explanation:
                                 'Central differences are accurate to O(h²). Comparing them with autograd is the standard "gradient check" when you write a custom layer.',
-                            source: calculus,
+                            source: s_fd,
                         },
                         {
                             id: 'a-explain',
@@ -382,7 +422,7 @@ export const deepLearning: Pack = {
                                 'Cost is about that of a forward pass, not one pass per parameter',
                             ],
                             explanation: 'Forward mode wins in the opposite case: few inputs, many outputs.',
-                            source: autograd,
+                            source: s_fwdrev,
                         },
                     ],
                 },
@@ -407,7 +447,7 @@ export const deepLearning: Pack = {
                             answer: 5,
                             hints: ['Errors are 1 and 3.'],
                             explanation: '(1² + 3²) / 2 = 5.',
-                            source: linreg,
+                            source: s_sqloss,
                         },
                         {
                             id: 'l-grad',
@@ -416,7 +456,7 @@ export const deepLearning: Pack = {
                             answer: 3,
                             hints: ['∂L/∂w = (w·x − y) · x.'],
                             explanation: 'The error is 6 − 5 = 1, times x = 3, gives 3. The ½ cancels the 2 from the square.',
-                            source: linreg,
+                            source: s_grad,
                         },
                         {
                             id: 'l-step',
@@ -425,7 +465,7 @@ export const deepLearning: Pack = {
                             answer: 1.7,
                             hints: ['w ← w − lr · grad.'],
                             explanation: '2 − 0.1 · 3 = 1.7. You step against the gradient.',
-                            source: linreg,
+                            source: s_update,
                         },
                         {
                             id: 'l-closed-form',
@@ -434,7 +474,7 @@ export const deepLearning: Pack = {
                             answer: 2,
                             hints: ['w = Σxy / Σx².'],
                             explanation: 'Σxy = 28 and Σx² = 14, so w = 2. The data lie exactly on y = 2x.',
-                            source: linreg,
+                            source: s_normal,
                         },
                         {
                             id: 'l-steps-per-epoch',
@@ -444,7 +484,7 @@ export const deepLearning: Pack = {
                             tolerance: 0,
                             hints: ['One step per minibatch.'],
                             explanation: '50,000 / 100 = 500 minibatches, so 500 steps.',
-                            source: linreg,
+                            source: s_minib,
                         },
                     ],
                 },
@@ -460,7 +500,7 @@ export const deepLearning: Pack = {
                             answer: [32, 1],
                             hints: ['nn.Linear(in, out) maps the last axis from in to out.'],
                             explanation: 'Each of the 32 rows goes from 5 features to 1 output: (32, 1).',
-                            source: linreg,
+                            source: s_fc,
                         },
                         {
                             id: 'l-params-small',
@@ -470,7 +510,7 @@ export const deepLearning: Pack = {
                             tolerance: 0,
                             hints: ['Weights plus biases.'],
                             explanation: '5 weights + 1 bias = 6.',
-                            source: linreg,
+                            source: s_fc,
                         },
                         {
                             id: 'l-params-mnist',
@@ -480,7 +520,7 @@ export const deepLearning: Pack = {
                             tolerance: 0,
                             hints: ['784 × 10 weights, plus one bias per output.'],
                             explanation: '784 · 10 + 10 = 7,850. That is a softmax classifier for 28×28 images.',
-                            source: linreg,
+                            source: s_fc,
                         },
                         {
                             id: 'l-loop-order',
@@ -491,7 +531,7 @@ export const deepLearning: Pack = {
                             hints: ['Gradients must be cleared before backward() fills them.', 'step() uses the gradients.'],
                             explanation:
                                 'Clear gradients, compute the loss, backpropagate, update: C D A B. (Zeroing just before backward, D C A B, also works.)',
-                            source: linreg,
+                            source: s_fwloop,
                         },
                         {
                             id: 'l-sgd-code',
@@ -510,7 +550,7 @@ export const deepLearning: Pack = {
                             ],
                             explanation:
                                 'This is D2L’s first model, end to end, without a framework. In PyTorch, loss.backward() computes grad_w and grad_b, and opt.step() does the two update lines.',
-                            source: linreg,
+                            source: s_loop,
                         },
                         {
                             id: 'l-minibatch-explain',
@@ -525,7 +565,7 @@ export const deepLearning: Pack = {
                                 'Some gradient noise can help generalisation or escape bad regions',
                             ],
                             explanation: 'Shuffle each epoch so the batches are unbiased samples of the data.',
-                            source: linreg,
+                            source: s_msgd,
                         },
                     ],
                 },
@@ -550,7 +590,7 @@ export const deepLearning: Pack = {
                             answer: 0.5,
                             hints: ['Equal logits give equal probabilities.'],
                             explanation: 'e⁰ / (e⁰ + e⁰) = 1/2.',
-                            source: softmax,
+                            source: s_softmax,
                         },
                         {
                             id: 'c-softmax-3',
@@ -560,7 +600,7 @@ export const deepLearning: Pack = {
                             tolerance: 0.001,
                             hints: ['e³ / (e¹ + e² + e³).'],
                             explanation: 'e³ / (e + e² + e³) ≈ 20.09 / 30.19 ≈ 0.665.',
-                            source: softmax,
+                            source: s_softmax,
                         },
                         {
                             id: 'c-softmax-shift',
@@ -571,7 +611,7 @@ export const deepLearning: Pack = {
                             hints: ['Adding the same number to every logit…'],
                             explanation:
                                 'Softmax ignores a constant added to every logit (it cancels in the ratio), so it is the same 0.665. Implementations subtract the max for exactly this reason: e¹⁰³ would overflow in float16.',
-                            source: softmax,
+                            source: s_overflow,
                         },
                         {
                             id: 'c-softmax-code',
@@ -585,7 +625,7 @@ export const deepLearning: Pack = {
                                 'def softmax(z):\n    z = z - z.max(axis=-1, keepdims=True)\n    e = np.exp(z)\n    return e / e.sum(axis=-1, keepdims=True)',
                             hints: ['Subtract the max of each row before exponentiating.', 'Use keepdims=True so the shapes broadcast.'],
                             explanation: 'Subtracting the row max makes the largest exponent e⁰ = 1, so nothing overflows, and the result is unchanged.',
-                            source: softmax,
+                            source: s_overflow,
                         },
                     ],
                 },
@@ -601,7 +641,7 @@ export const deepLearning: Pack = {
                             tolerance: 0.001,
                             hints: ['Loss = −log(probability of the true class).'],
                             explanation: '−ln 0.7 ≈ 0.357. Only the probability of the true class matters.',
-                            source: softmax,
+                            source: s_ce,
                         },
                         {
                             id: 'c-ce-uniform',
@@ -612,7 +652,7 @@ export const deepLearning: Pack = {
                             hints: ['Each class gets probability 1/10.'],
                             explanation:
                                 '−ln(1/10) = ln 10 ≈ 2.303. A useful sanity check: a new model whose first loss is far from ln(classes) has a bug. For a language model with a 50,000-token vocabulary it is ln 50000 ≈ 10.8.',
-                            source: softmax,
+                            source: s_ce,
                         },
                         {
                             id: 'c-ce-logits',
@@ -622,7 +662,7 @@ export const deepLearning: Pack = {
                             tolerance: 0.001,
                             hints: ['Loss = log(Σ eᶻ) − z_true.', 'log(e² + e + 1) − 2.'],
                             explanation: 'log(e² + e¹ + e⁰) − 2 = log(11.107) − 2 ≈ 0.408.',
-                            source: softmax,
+                            source: s_stable,
                         },
                         {
                             id: 'c-ce-grad',
@@ -633,7 +673,7 @@ export const deepLearning: Pack = {
                             hints: ['The gradient with respect to the logits is softmax(z) − onehot(y).', 'softmax(z)₀ ≈ 0.665.'],
                             explanation:
                                 'softmax(z) − y: 0.665 − 1 ≈ −0.335. This clean form is why softmax and cross-entropy are always fused (nn.CrossEntropyLoss).',
-                            source: softmax,
+                            source: s_cegrad,
                         },
                         {
                             id: 'c-ce-input',
@@ -643,7 +683,7 @@ export const deepLearning: Pack = {
                             hints: ['It applies log-softmax itself.'],
                             explanation:
                                 'It applies log-softmax internally (stably). Passing probabilities applies softmax twice and quietly hurts training.',
-                            source: softmax,
+                            source: s_logits,
                         },
                         {
                             id: 'c-ce-shape',
@@ -653,7 +693,7 @@ export const deepLearning: Pack = {
                             answer: [],
                             hints: ['The default reduction is "mean". A scalar is written ().'],
                             explanation: 'It averages over the batch and returns a scalar: torch.Size([]), written ().',
-                            source: softmax,
+                            source: s_celoss,
                         },
                         {
                             id: 'c-ce-lm-shape',
@@ -664,7 +704,7 @@ export const deepLearning: Pack = {
                             hints: ['Every position in every sequence is one classification.'],
                             explanation:
                                 'logits.view(-1, 50000) gives (1024, 50000), with targets.view(-1) of shape (1024,). Next-token prediction is just this classification, at every position.',
-                            source: SLP3,
+                            source: s_celoss,
                         },
                         {
                             id: 'c-explain-lse',
@@ -679,7 +719,7 @@ export const deepLearning: Pack = {
                                 'Gradient with softmax is simply p − y',
                             ],
                             explanation: 'The information-theory view (bits or nats to encode the label) connects straight to perplexity for language models.',
-                            source: softmax,
+                            source: s_entropy,
                         },
                     ],
                 },

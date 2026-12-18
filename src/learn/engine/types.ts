@@ -8,6 +8,7 @@
 export interface Source {
     label: string; // e.g. "D2L §2.1 Data Manipulation"
     url: string;
+    embed?: boolean; // the page can be shown inside the app, scrolled to the anchor
 }
 
 interface CardBase {

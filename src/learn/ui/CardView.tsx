@@ -281,7 +281,7 @@ export const CardView = ({ card, onDone }: { card: Card; onDone: (g: Grade) => v
                 </>
             )}
 
-            {card.source && (
+            {card.source && !card.source.embed && (
                 <a className="lr-source" href={card.source.url} target="_blank" rel="noreferrer">
                     {card.source.label} ↗
                 </a>

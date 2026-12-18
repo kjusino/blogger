@@ -408,3 +408,105 @@
 .lr-source {
     font-size: 0.82rem;
 }
+
+/* ── The reading: the textbook section beside (or above) the problem ── */
+.lr-reader {
+    margin: 0 0 1rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card-bg);
+    overflow: hidden;
+}
+.lr-reader-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0.75rem 0.35rem 0.35rem;
+}
+.lr-reader-toggle {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+    padding: 0.45rem;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.lr-reader-icon {
+    font-size: 1.3rem;
+}
+.lr-reader-label {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+.lr-reader-eyebrow {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+}
+.lr-reader-title {
+    font-weight: 600;
+    color: var(--text-bright);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.lr-reader-ext {
+    flex: none;
+    font-size: 0.85rem;
+    color: var(--accent);
+    text-decoration: none;
+}
+.lr-reader-frame {
+    display: none;
+    width: 100%;
+    height: 68vh;
+    height: 68dvh;
+    border: 0;
+    border-top: 1px solid var(--border);
+    background: #fff;
+}
+.lr-reader.is-open .lr-reader-frame {
+    display: block;
+}
+
+/* Wide screens: the reading is always open, on the left, the problem on the right. */
+@media (min-width: 1100px) {
+    .lr-page.lr-session.is-wide {
+        max-width: 1400px;
+    }
+    .lr-split.has-reader {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 600px;
+        gap: 1.75rem;
+        align-items: start;
+    }
+    .lr-split.has-reader .lr-reader {
+        position: sticky;
+        top: 1rem;
+        margin: 0;
+    }
+    .lr-split.has-reader .lr-reader-toggle {
+        cursor: default;
+        pointer-events: none;
+    }
+    .lr-split.has-reader .lr-reader-eyebrow {
+        visibility: hidden;
+    }
+    .lr-split.has-reader .lr-reader-eyebrow::before {
+        content: 'Reading';
+        visibility: visible;
+    }
+    .lr-split.has-reader .lr-reader-frame {
+        display: block;
+        height: calc(100vh - 9rem);
+    }
+}
