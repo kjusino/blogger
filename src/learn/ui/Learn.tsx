@@ -376,22 +376,15 @@ export const Session = () => {
                         backLabel={view !== null ? 'Back to current' : undefined}
                         onBack={() => go(null)}
                     />
-                    {looking ? (
-                        <>
-                            <div className="lr-note">Looking back at an earlier card. Answers here aren't graded.</div>
-                            <Where pack={pack} unitId={looking.unitId} topicId={looking.topicId} />
-                            <CardPane
-                                key={`back-${looking.card.id}-${view}`}
-                                card={looking.card}
-                                onDone={() => go((view ?? 0) + 1)}
-                            />
-                        </>
-                    ) : (
-                        <>
-                            <Where pack={pack} unitId={current.unitId} topicId={current.topicId} />
-                            <CardPane key={`${current.card.id}-${pos}`} card={current.card} onDone={onDone} />
-                        </>
+                    {looking && (
+                        <div className="lr-note">Looking back at an earlier card. Answers here aren't graded.</div>
                     )}
+                    <Where pack={pack} unitId={(looking ?? current).unitId} topicId={(looking ?? current).topicId} />
+                    <CardPane
+                        cardKey={looking ? `back-${looking.card.id}-${view}` : `${current.card.id}-${pos}`}
+                        card={(looking ?? current).card}
+                        onDone={looking ? () => go((view ?? 0) + 1) : onDone}
+                    />
                 </>
             )}
         </div>
@@ -411,10 +404,13 @@ const Where = ({ pack, unitId, topicId }: { pack: Pack; unitId: string; topicId:
 };
 
 // The card, with its textbook section beside it (wide screens) or above it.
-const CardPane = ({ card, onDone }: { card: Card; onDone: (g: Grade) => void }) => (
+// The reader is deliberately not keyed by card: it stays mounted, so moving
+// to a card in the same chapter only scrolls the page instead of reloading
+// it (each reload brings back the book site's cookie banner).
+const CardPane = ({ card, cardKey, onDone }: { card: Card; cardKey: string; onDone: (g: Grade) => void }) => (
     <div className={`lr-split${card.source?.embed ? ' has-reader' : ''}`}>
         {card.source?.embed && <Reader source={card.source} />}
-        <CardView card={card} onDone={onDone} />
+        <CardView key={cardKey} card={card} onDone={onDone} />
     </div>
 );
 
@@ -545,7 +541,7 @@ export const Practice = () => {
                 onNext={() => goTo(index + 1)}
             />
             <Where pack={pack} unitId={item.unitId} topicId={topicId} />
-            <CardPane key={item.card.id} card={item.card} onDone={onDone} />
+            <CardPane cardKey={item.card.id} card={item.card} onDone={onDone} />
         </div>
     );
 };
