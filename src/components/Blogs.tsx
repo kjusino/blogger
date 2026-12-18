@@ -301,6 +301,20 @@ const Blogs = () => {
     const [cinema, setCinema] = useState(wantsCinema);
 
     const moonInfo = useMemo(buildMoonInfo, []);
+
+    // Measure where the stage starts (the nav bar's height) so the scene ends
+    // exactly at the bottom of the visible screen.
+    useEffect(() => {
+        const stage = stageRef.current;
+        if (!stage) return;
+        const measure = () => {
+            const top = stage.getBoundingClientRect().top + window.scrollY;
+            stage.style.setProperty('--sg-top', `${Math.round(top)}px`);
+        };
+        measure();
+        window.addEventListener('resize', measure);
+        return () => window.removeEventListener('resize', measure);
+    }, []);
     const touch = useMemo(
         () =>
             typeof window !== 'undefined' &&
@@ -390,7 +404,6 @@ const Blogs = () => {
             className="sg-page"
             style={{
                 background: 'var(--bg)',
-                minHeight: 'calc(100vh - 60px)',
                 display: 'flex',
                 flexDirection: 'column',
                 width: '100%',

@@ -16,8 +16,13 @@
     position: relative;
     flex: 1;
     width: 100%;
-    height: calc(100vh - 60px);
-    min-height: 560px;
+    /* Fill exactly what's visible under the nav bar. 100vh on phones also
+       counts the area behind the browser's toolbar, which hid the bottom of
+       the scene (and the planet post list); dvh is the visible height. The
+       nav bar's height is measured into --sg-top by Blogs.tsx. */
+    height: calc(100vh - var(--sg-top, 60px));
+    height: calc(100dvh - var(--sg-top, 60px));
+    min-height: 420px;
     overflow: hidden;
     isolation: isolate;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
