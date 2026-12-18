@@ -320,7 +320,7 @@ const LessIsMore: ArticleProps = {
         </p>,
         <h2>Introduction</h2>,
         <p>
-            The year 2026 will go down in history as the year that Large Language
+            2026 will go down in history as the year that Large Language
             Models completely transformed the disciplines of mathematics and
             theoretical computer science. AI research labs used their vast resources
             to find novel solutions to longstanding mathematical problems or their
