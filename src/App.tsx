@@ -8,7 +8,7 @@ import Blogs from './components/Blogs';
 import PersonalLayout from './personal/PersonalLayout';
 import PersonalIndex from './personal/Index';
 import Projects from './components/Projects';
-import { LearnHome, PackPage, Session } from './learn/ui/Learn';
+import { LearnHome, PackPage, Practice, Session } from './learn/ui/Learn';
 import Analytics from './personal/analytics/Analytics';
 import Reader from './personal/reader/Reader';
 import ScrollToTop from './components/ScrollToTop';
@@ -42,6 +42,7 @@ function App() {
     routes.push(<Route key="learn" path="learn" element={<LearnHome />} />);
     routes.push(<Route key="learn-pack" path="learn/:packId" element={<PackPage />} />);
     routes.push(<Route key="learn-session" path="learn/:packId/session" element={<Session />} />);
+    routes.push(<Route key="learn-practice" path="learn/:packId/practice" element={<Practice />} />);
     return (
         <header className="App-header">
             <BrowserRouter>
