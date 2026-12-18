@@ -188,6 +188,13 @@ body {
         /* always visible, even on mobile */
         display: flex;
     }
+
+    /* Keep the toggle beside the menu button on the right, instead of
+       floating in the middle of the bar. */
+    .nav-right {
+        margin-left: auto;
+        margin-right: 0.5rem;
+    }
 }
 
 .Article {
