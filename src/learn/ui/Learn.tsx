@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import '../learn.css';
 import { PACKS, packById } from '../packs';
-import { buildSession, counts, dayKey, review, streak } from '../engine/scheduler';
+import { allCards, buildSession, counts, dayKey, isDue, review, streak } from '../engine/scheduler';
 import { loadProgress, resetProgress, saveProgress } from '../engine/storage';
-import { Grade, Pack, PackProgress } from '../engine/types';
+import { Card, CardState, Grade, Pack, PackProgress } from '../engine/types';
 import { warmPython } from '../engine/python';
 import { CardView } from './CardView';
 import { Reader } from './Reader';
@@ -35,6 +35,33 @@ const usePack = (pack: Pack | undefined) => {
         if (pack) saveProgress(pack.id, p);
     };
     return [progress, save] as const;
+};
+
+
+// One line of a card's question, for lists.
+const preview = (card: Card): string => {
+    const text = card.prompt.replace(/[`*]/g, '').split('\n')[0].trim();
+    return text.length > 90 ? `${text.slice(0, 88)}…` : text;
+};
+
+const status = (s: CardState | undefined, now: number): { label: string; cls: string } => {
+    if (!s) return { label: 'New', cls: 'is-new' };
+    if (s.due <= now) return { label: 'Due', cls: 'is-due' };
+    if (s.reps >= 2) return { label: 'Learned', cls: 'is-learned' };
+    return { label: 'Learning', cls: 'is-learning' };
+};
+
+// Records a practice answer only if the card was new or due, so browsing
+// cards you already know doesn't push their next review around.
+const recordIfScheduled = (progress: PackProgress, cardId: string, g: Grade): PackProgress | null => {
+    const now = Date.now();
+    const s = progress.cards[cardId];
+    if (s && !isDue(s, now)) return null;
+    return {
+        ...progress,
+        cards: { ...progress.cards, [cardId]: review(s, g, now) },
+        days: { ...progress.days, [dayKey(now)]: (progress.days[dayKey(now)] ?? 0) + 1 },
+    };
 };
 
 // ── /learn ──────────────────────────────────────────────────────────────────
@@ -148,6 +175,32 @@ export const PackPage = () => {
                                         </a>
                                     ))}
                                 </div>
+                                {!planned && (
+                                    <details className="lr-questions">
+                                        <summary>See all {c.total} questions</summary>
+                                        {u.topics.map((t) => (
+                                            <div key={t.id} className="lr-q-topic">
+                                                <div className="lr-q-topic-title">{t.title}</div>
+                                                <ol className="lr-q-list">
+                                                    {t.cards.map((card) => {
+                                                        const st = status(progress.cards[card.id], now);
+                                                        return (
+                                                            <li key={card.id}>
+                                                                <Link
+                                                                    to={`/learn/${pack.id}/practice?topic=${t.id}&card=${card.id}`}
+                                                                    className="lr-q"
+                                                                >
+                                                                    <span className="lr-q-text">{preview(card)}</span>
+                                                                    <span className={`lr-chip ${st.cls}`}>{st.label}</span>
+                                                                </Link>
+                                                            </li>
+                                                        );
+                                                    })}
+                                                </ol>
+                                            </div>
+                                        ))}
+                                    </details>
+                                )}
                                 {planned ? (
                                     <div className="lr-unit-meta">Exercises coming soon. The reading is ready.</div>
                                 ) : (
@@ -213,6 +266,8 @@ export const Session = () => {
     const [queue, setQueue] = useState(initial);
     const [pos, setPos] = useState(0);
     const [stats, setStats] = useState({ right: 0, again: 0 });
+    // Looking back at an earlier card: its index, or null when on the current one.
+    const [view, setView] = useState<number | null>(null);
 
     useEffect(() => {
         if (initial.some((l) => l.card.kind === 'code')) warmPython();
@@ -237,17 +292,23 @@ export const Session = () => {
         window.scrollTo({ top: 0 });
     };
 
+    const go = (i: number | null) => {
+        setView(i === null || i >= pos ? null : Math.max(0, i));
+        window.scrollTo({ top: 0 });
+    };
+    const looking = view !== null ? queue[view] : null;
+
     const unit = pack.units.find((u) => u.id === unitId);
 
     return (
-        <div className={`lr-page lr-session${queue.length && !done && current?.card.source?.embed ? ' is-wide' : ''}`}>
+        <div className={`lr-page lr-session${queue.length && !done && (looking ?? current)?.card.source?.embed ? ' is-wide' : ''}`}>
             <div className="lr-session-top">
                 <Link to={`/learn/${pack.id}`} className="lr-back">
                     ← {unit ? unit.title : pack.title}
                 </Link>
                 {!done && (
                     <span className="lr-count">
-                        {pos + 1} / {queue.length}
+                        {(view ?? pos) + 1} / {queue.length}
                     </span>
                 )}
             </div>
@@ -276,18 +337,160 @@ export const Session = () => {
                 </div>
             ) : (
                 <>
-                    <div className="lr-where">
-                        {pack.units.find((u) => u.id === current.unitId)?.title} ·{' '}
-                        {pack.units
-                            .find((u) => u.id === current.unitId)
-                            ?.topics.find((t) => t.id === current.topicId)?.title}
-                    </div>
-                    <div className={`lr-split${current.card.source?.embed ? ' has-reader' : ''}`}>
-                        {current.card.source?.embed && <Reader source={current.card.source} />}
-                        <CardView key={`${current.card.id}-${pos}`} card={current.card} onDone={onDone} />
-                    </div>
+                    <SessionNav
+                        index={view ?? pos}
+                        total={pos + 1}
+                        onPrev={() => go((view ?? pos) - 1)}
+                        onNext={() => go((view ?? pos) + 1)}
+                        backLabel={view !== null ? 'Back to current' : undefined}
+                        onBack={() => go(null)}
+                    />
+                    {looking ? (
+                        <>
+                            <div className="lr-note">Looking back at an earlier card. Answers here aren't graded.</div>
+                            <Where pack={pack} unitId={looking.unitId} topicId={looking.topicId} />
+                            <CardPane
+                                key={`back-${looking.card.id}-${view}`}
+                                card={looking.card}
+                                onDone={() => go((view ?? 0) + 1)}
+                            />
+                        </>
+                    ) : (
+                        <>
+                            <Where pack={pack} unitId={current.unitId} topicId={current.topicId} />
+                            <CardPane key={`${current.card.id}-${pos}`} card={current.card} onDone={onDone} />
+                        </>
+                    )}
                 </>
             )}
+        </div>
+    );
+};
+
+
+// ── Shared pieces of the card screens ──────────────────────────────────────
+
+const Where = ({ pack, unitId, topicId }: { pack: Pack; unitId: string; topicId: string }) => {
+    const unit = pack.units.find((u) => u.id === unitId);
+    return (
+        <div className="lr-where">
+            {unit?.title} · {unit?.topics.find((t) => t.id === topicId)?.title}
+        </div>
+    );
+};
+
+// The card, with its textbook section beside it (wide screens) or above it.
+const CardPane = ({ card, onDone }: { card: Card; onDone: (g: Grade) => void }) => (
+    <div className={`lr-split${card.source?.embed ? ' has-reader' : ''}`}>
+        {card.source?.embed && <Reader source={card.source} />}
+        <CardView card={card} onDone={onDone} />
+    </div>
+);
+
+const SessionNav = ({
+    index,
+    total,
+    onPrev,
+    onNext,
+    backLabel,
+    onBack,
+}: {
+    index: number;
+    total: number;
+    onPrev: () => void;
+    onNext: () => void;
+    backLabel?: string;
+    onBack?: () => void;
+}) => (
+    <div className="lr-nav">
+        <button className="lr-nav-btn" onClick={onPrev} disabled={index <= 0} aria-label="Previous question">
+            ‹ Previous
+        </button>
+        {backLabel && onBack ? (
+            <button className="lr-nav-btn is-accent" onClick={onBack}>
+                {backLabel}
+            </button>
+        ) : (
+            <span />
+        )}
+        <button className="lr-nav-btn" onClick={onNext} disabled={index >= total - 1} aria-label="Next question">
+            Next ›
+        </button>
+    </div>
+);
+
+// ── /learn/:packId/practice?topic=…&card=… ─────────────────────────────────
+// Every question in a section, in order, to move through freely. New and due
+// cards still count toward your schedule; ones you already know don't move.
+
+export const Practice = () => {
+    useLearnManifest();
+    const { packId } = useParams();
+    const [params, setParams] = useSearchParams();
+    const pack = packById(packId);
+    const [progress, save] = usePack(pack);
+    const topicId = params.get('topic') ?? '';
+    const items = pack ? allCards(pack).filter((c) => c.topicId === topicId) : [];
+    const found = items.findIndex((c) => c.card.id === params.get('card'));
+    const index = found < 0 ? 0 : found;
+    const item = items[index];
+
+    useEffect(() => {
+        if (items.some((l) => l.card.kind === 'code')) warmPython();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [topicId]);
+
+    if (!pack || !item) return <NotFound />;
+    const now = Date.now();
+
+    const goTo = (i: number) => {
+        const next = items[Math.min(items.length - 1, Math.max(0, i))];
+        setParams({ topic: topicId, card: next.card.id });
+        window.scrollTo({ top: 0 });
+    };
+
+    const onDone = (g: Grade) => {
+        const next = recordIfScheduled(progress, item.card.id, g);
+        if (next) save(next);
+        if (index < items.length - 1) goTo(index + 1);
+    };
+
+    const topic = pack.units.find((u) => u.id === item.unitId)?.topics.find((t) => t.id === topicId);
+
+    return (
+        <div className={`lr-page lr-session${item.card.source?.embed ? ' is-wide' : ''}`}>
+            <div className="lr-session-top">
+                <Link to={`/learn/${pack.id}`} className="lr-back">
+                    ← {pack.title}
+                </Link>
+                <span className="lr-count">
+                    {index + 1} / {items.length}
+                </span>
+            </div>
+            <div className="lr-dots" role="tablist" aria-label={`Questions in ${topic?.title}`}>
+                {items.map((l, i) => {
+                    const st = status(progress.cards[l.card.id], now);
+                    return (
+                        <button
+                            key={l.card.id}
+                            className={`lr-dot ${st.cls}${i === index ? ' is-current' : ''}`}
+                            onClick={() => goTo(i)}
+                            aria-label={`Question ${i + 1}: ${st.label}`}
+                            aria-current={i === index}
+                        >
+                            {i + 1}
+                        </button>
+                    );
+                })}
+            </div>
+            <SessionNav
+                index={index}
+                total={items.length}
+                onPrev={() => goTo(index - 1)}
+                onNext={() => goTo(index + 1)}
+            />
+            <Where pack={pack} unitId={item.unitId} topicId={topicId} />
+            <CardPane key={item.card.id} card={item.card} onDone={onDone} />
         </div>
     );
 };

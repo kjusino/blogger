@@ -510,3 +510,130 @@
         height: calc(100vh - 9rem);
     }
 }
+
+/* ── Moving between questions ── */
+.lr-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin: 0 0 0.75rem;
+}
+.lr-nav-btn {
+    white-space: nowrap;
+    padding: 0.4rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: none;
+    color: var(--text-body);
+    font: inherit;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+.lr-nav-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+.lr-nav-btn.is-accent {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+.lr-note {
+    margin: 0 0 0.75rem;
+    padding: 0.55rem 0.8rem;
+    border-left: 3px solid var(--accent);
+    background: var(--card-bg);
+    font-size: 0.9rem;
+    color: var(--text-muted);
+}
+.lr-dots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.25rem 0 1rem;
+}
+.lr-dot {
+    width: 2.1rem;
+    height: 2.1rem;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--card-bg);
+    color: var(--text-body);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+}
+.lr-dot.is-learned,
+.lr-dot.is-learning {
+    border-color: #2e9d5b;
+}
+.lr-dot.is-due {
+    border-color: #d9a400;
+}
+.lr-dot.is-current {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 700;
+}
+
+/* ── All questions in a unit ── */
+.lr-questions {
+    margin: 0.75rem 0 0.5rem;
+}
+.lr-questions summary {
+    cursor: pointer;
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+.lr-q-topic {
+    margin-top: 0.9rem;
+}
+.lr-q-topic-title {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 0.35rem;
+}
+.lr-q-list {
+    list-style: decimal;
+    margin: 0;
+    padding-left: 1.4rem;
+}
+.lr-q-list li {
+    margin: 0.15rem 0;
+    color: var(--text-muted);
+}
+.lr-q {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.3rem 0;
+    color: var(--text-body);
+    text-decoration: none;
+}
+.lr-q:hover .lr-q-text {
+    color: var(--accent);
+}
+.lr-chip {
+    flex: none;
+    padding: 0.05rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+}
+.lr-chip.is-due {
+    border-color: #d9a400;
+    color: #d9a400;
+}
+.lr-chip.is-learning,
+.lr-chip.is-learned {
+    border-color: #2e9d5b;
+    color: #2e9d5b;
+}
