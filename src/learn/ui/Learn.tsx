@@ -7,6 +7,7 @@ import { loadProgress, resetProgress, saveProgress } from '../engine/storage';
 import { Grade, Pack, PackProgress } from '../engine/types';
 import { warmPython } from '../engine/python';
 import { CardView } from './CardView';
+import { Reader } from './Reader';
 
 const NEW_PER_SESSION = 10;
 
@@ -239,7 +240,7 @@ export const Session = () => {
     const unit = pack.units.find((u) => u.id === unitId);
 
     return (
-        <div className="lr-page lr-session">
+        <div className={`lr-page lr-session${queue.length && !done && current?.card.source?.embed ? ' is-wide' : ''}`}>
             <div className="lr-session-top">
                 <Link to={`/learn/${pack.id}`} className="lr-back">
                     ← {unit ? unit.title : pack.title}
@@ -281,7 +282,10 @@ export const Session = () => {
                             .find((u) => u.id === current.unitId)
                             ?.topics.find((t) => t.id === current.topicId)?.title}
                     </div>
-                    <CardView key={`${current.card.id}-${pos}`} card={current.card} onDone={onDone} />
+                    <div className={`lr-split${current.card.source?.embed ? ' has-reader' : ''}`}>
+                        {current.card.source?.embed && <Reader source={current.card.source} />}
+                        <CardView key={`${current.card.id}-${pos}`} card={current.card} onDone={onDone} />
+                    </div>
                 </>
             )}
         </div>
