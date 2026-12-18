@@ -22,6 +22,15 @@
     font-size: 16px;
     line-height: 1.6;
     color: var(--text-body);
+    /* Secondary text on this page. The site-wide gray tokens are too faint
+       for this much small text, especially in light mode. */
+    --cv-meta: #9a9a9a;
+    --cv-sub: #a8a8a8;
+}
+
+[data-theme='light'] .cv {
+    --cv-meta: #555555;
+    --cv-sub: #474747;
 }
 
 /* Sidebar */
@@ -52,7 +61,7 @@
 
 .cv-role {
     font-size: 0.92rem;
-    color: var(--text-muted);
+    color: var(--cv-sub);
     margin: 0 0 1.25rem;
     line-height: 1.5;
 }
@@ -69,7 +78,7 @@
     align-items: center;
     gap: 0.6rem;
     margin-bottom: 0.55rem;
-    color: var(--text-muted);
+    color: var(--cv-sub);
 }
 
 .cv-links svg,
@@ -113,7 +122,7 @@
 }
 
 .cv-main li::marker {
-    color: var(--text-dim);
+    color: var(--cv-meta);
 }
 
 .cv-main a {
@@ -128,12 +137,12 @@
 
 .cv-sub {
     display: block;
-    color: var(--text-muted);
+    color: var(--cv-sub);
     font-size: 0.92rem;
 }
 
 .cv-dates {
-    color: var(--text-dim);
+    color: var(--cv-meta);
     font-variant-numeric: tabular-nums;
 }
 
