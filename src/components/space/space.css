@@ -1,0 +1,740 @@
+/* ── /blogs solar system ─────────────────────────────────────────────────────
+   Styles for the knowledge-graph stage (src/components/space/solarSystem.ts).
+   Colors that depend on a planet are set from JS; everything else is here. */
+
+/* The page is always dark, in both site themes: space looks the same. These
+   are the dark theme's values for the variables the header uses. */
+.sg-page {
+    --bg: #0d0d0d;
+    --text-bright: #f0f0f0;
+    --text-muted: #888888;
+    --border-subtle: #1e1e1e;
+    color-scheme: dark;
+}
+
+.sg-stage {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    height: calc(100vh - 60px);
+    min-height: 560px;
+    overflow: hidden;
+    isolation: isolate;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+    --sg-label: rgba(226, 228, 240, 0.82);
+    --sg-label-strong: #f4f4fb;
+    --sg-halo: rgba(4, 5, 14, 0.9);
+    --sg-orbit-opacity: 0.2;
+    --sg-card-bg: rgba(14, 15, 28, 0.78);
+    --sg-card-border: rgba(255, 255, 255, 0.1);
+    --sg-card-text: #eceef8;
+    --sg-card-muted: rgba(220, 222, 240, 0.6);
+    --sg-card-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+    --sg-button-bg: rgba(16, 18, 34, 0.7);
+}
+
+.sg-stage.is-light {
+    --sg-label: rgba(36, 30, 74, 0.86);
+    --sg-label-strong: #1d1840;
+    --sg-halo: rgba(255, 241, 232, 0.85);
+    --sg-orbit-opacity: 0.32;
+    --sg-card-bg: rgba(255, 250, 246, 0.86);
+    --sg-card-border: rgba(60, 40, 110, 0.14);
+    --sg-card-text: #1d1840;
+    --sg-card-muted: rgba(40, 32, 80, 0.6);
+    --sg-card-shadow: 0 18px 44px rgba(70, 40, 110, 0.22);
+    --sg-button-bg: rgba(255, 250, 246, 0.72);
+}
+
+/* Sky: two layers that cross-fade, deep space and dusk. */
+.sg-sky {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    transition: opacity 0.9s ease;
+}
+.sg-sky-night {
+    background:
+        radial-gradient(ellipse 70% 60% at 50% 48%, rgba(40, 34, 90, 0.35), transparent 70%),
+        radial-gradient(ellipse at 50% 50%, #0b0d1d 0%, #06070f 55%, #020308 100%);
+}
+.sg-sky-dusk {
+    opacity: 0;
+    background:
+        radial-gradient(ellipse 60% 45% at 50% 55%, rgba(255, 214, 170, 0.55), transparent 70%),
+        linear-gradient(180deg, #7480c4 0%, #a197cf 34%, #d7adc8 66%, #f7cdb0 100%);
+}
+.sg-stage.is-light .sg-sky-night {
+    opacity: 0;
+}
+.sg-stage.is-light .sg-sky-dusk {
+    opacity: 1;
+}
+
+.sg-stage canvas,
+.sg-stage svg {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+.sg-stage canvas {
+    z-index: -1;
+    pointer-events: none;
+}
+.sg-stage svg {
+    cursor: grab;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.sg-stage svg:active {
+    cursor: grabbing;
+}
+
+/* Gentle entrance */
+.sg-world {
+    animation: sg-enter 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes sg-enter {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+/* ── Orbits ── */
+.sg-orbit {
+    stroke-width: 1;
+    stroke-opacity: var(--sg-orbit-opacity);
+    vector-effect: non-scaling-stroke;
+}
+.sg-lane {
+    stroke-width: 1.2;
+    stroke-opacity: calc(var(--sg-orbit-opacity) * 1.6);
+    vector-effect: non-scaling-stroke;
+}
+.sg-moon-orbit {
+    stroke-width: 0.8;
+    stroke-opacity: calc(var(--sg-orbit-opacity) * 0.75);
+    vector-effect: non-scaling-stroke;
+}
+.sg-tether {
+    stroke-width: 1;
+    stroke-dasharray: 2 4;
+    vector-effect: non-scaling-stroke;
+}
+
+/* ── Labels ── */
+.sg-label {
+    fill: var(--sg-label);
+    stroke: var(--sg-halo);
+    stroke-width: 3px;
+    stroke-linejoin: round;
+    paint-order: stroke;
+    pointer-events: none;
+    user-select: none;
+}
+.sg-planet-label {
+    font-weight: 700;
+    letter-spacing: 0.12em;
+}
+.sg-moon-label {
+    font-weight: 500;
+    transition: fill 0.2s ease;
+}
+.sg-sun-label {
+    font-weight: 700;
+    fill: var(--sg-label-strong);
+}
+.sg-monogram {
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    pointer-events: none;
+    user-select: none;
+}
+
+/* ── Sun ── */
+.sg-sun-body {
+    cursor: pointer;
+    outline: none;
+}
+.sg-sun-core {
+    transition: filter 0.3s ease;
+}
+.sg-sun-body:hover .sg-sun-core,
+.sg-sun-body:focus-visible .sg-sun-core {
+    filter: brightness(1.08) saturate(1.1);
+}
+.sg-sun-body:focus-visible .sg-sun-core {
+    stroke: var(--sg-label-strong);
+    stroke-width: 1.5;
+}
+.sg-corona {
+    pointer-events: none;
+    transform-origin: 0 0;
+    animation: sg-pulse 6s ease-in-out infinite alternate;
+}
+.sg-corona-outer {
+    opacity: 0.55;
+    animation-duration: 9s;
+    animation-delay: -3s;
+}
+.sg-sun-rays {
+    pointer-events: none;
+    opacity: 0.55;
+    transform-origin: 0 0;
+    animation: sg-spin 180s linear infinite;
+}
+.sg-stage.is-light .sg-sun-rays {
+    opacity: 0.7;
+}
+@keyframes sg-pulse {
+    from {
+        transform: scale(0.94);
+        opacity: 0.75;
+    }
+    to {
+        transform: scale(1.06);
+        opacity: 1;
+    }
+}
+@keyframes sg-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* ── Planets & moons ── */
+.sg-planet-core,
+.sg-moon {
+    cursor: pointer;
+    outline: none;
+}
+.sg-body {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.sg-planet-core.is-hover .sg-body,
+.sg-planet-core:focus-visible .sg-body,
+.sg-planet-core.is-focus .sg-body {
+    transform: scale(1.12);
+}
+.sg-moon.is-hover .sg-body {
+    transform: scale(1.45);
+}
+.sg-glow {
+    opacity: 0.75;
+    transition: opacity 0.3s ease;
+}
+.sg-planet-core.is-hover .sg-glow,
+.sg-planet-core.is-focus .sg-glow {
+    opacity: 1;
+}
+.sg-rim {
+    stroke-width: 0.8;
+    stroke-opacity: 0.5;
+}
+.sg-moon-rim {
+    stroke: rgba(255, 255, 255, 0.35);
+    stroke-width: 0.6;
+}
+.sg-stage.is-light .sg-moon-rim {
+    stroke: rgba(255, 255, 255, 0.7);
+}
+.sg-ring-back {
+    stroke-opacity: 0.35;
+}
+.sg-ring-front {
+    stroke-opacity: 0.75;
+}
+.sg-moon.is-hover .sg-moon-label,
+.sg-moon:focus-visible .sg-moon-label {
+    fill: var(--sg-label-strong);
+    font-weight: 700;
+}
+.sg-planet-core:focus-visible .sg-body-disc,
+.sg-moon:focus-visible .sg-body {
+    filter: drop-shadow(0 0 4px var(--sg-label-strong));
+}
+
+/* Hover focus: everything unrelated recedes. */
+.sg-dim {
+    transition: opacity 0.35s ease;
+}
+.sg-stage.is-dimmed .sg-dim:not(.is-related),
+.sg-overlay.is-dimmed .sg-dim:not(.is-related) {
+    opacity: 0.22;
+}
+.sg-stage.is-dimmed .sg-tether.is-related {
+    stroke-opacity: 0.85 !important;
+}
+
+/* The preview card shows the full title, so the moon's own label steps aside. */
+@media (min-width: 640px) {
+    .sg-moon.is-hover .sg-moon-label {
+        opacity: 0;
+    }
+}
+
+/* ── Cinematic (WebGL) scene: canvas + a layer of labels and hit targets ── */
+.sg-stage.is-cinema {
+    background: #020308;
+}
+.sg-gl-host {
+    position: absolute;
+    inset: 0;
+}
+.sg-stage .sg-gl {
+    z-index: 0;
+    pointer-events: none;
+}
+.sg-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    --sg-font: 11px;
+    animation: sg-enter 1.6s ease 0.5s both;
+}
+.sg-overlay:active {
+    cursor: grabbing;
+}
+.sg-node {
+    /* A circle centred on its body: the hit target and the focus ring. */
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: calc(var(--r) * 2);
+    height: calc(var(--r) * 2);
+    margin: calc(var(--r) * -1) 0 0 calc(var(--r) * -1);
+    border-radius: 50%;
+    outline: none;
+    cursor: pointer;
+    --r: 14px;
+}
+.sg-node:focus-visible {
+    box-shadow:
+        0 0 0 1.5px var(--sg-label-strong),
+        0 0 0 4px var(--sg-halo);
+}
+.sg-tag {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    white-space: nowrap;
+    pointer-events: none;
+    font-size: var(--sg-font);
+    line-height: 1.3;
+    color: var(--sg-label);
+    text-shadow:
+        0 0 2px var(--sg-halo),
+        0 0 5px var(--sg-halo),
+        0 1px 9px var(--sg-halo);
+    transition:
+        opacity 0.3s ease,
+        color 0.3s ease;
+}
+.sg-planet-node .sg-tag {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    /* Letter-spacing trails the last letter; pull the block back to centre. */
+    padding-left: 0.18em;
+}
+/* The second electron of an entangled pair exists only at the quantum level. */
+.sg-twin {
+    display: none;
+}
+.sg-overlay.is-quantum .sg-twin {
+    display: block;
+}
+/* During the dive between the two levels the labels step out of the shot. */
+.sg-overlay .sg-node {
+    transition: opacity 0.45s ease;
+}
+.sg-overlay.is-diving .sg-node {
+    opacity: 0;
+    pointer-events: none;
+}
+/* A quiet pointer under the sun: how to dive, and how to come back. */
+.sg-hint {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    white-space: nowrap;
+    pointer-events: none;
+    font-size: calc(var(--sg-font) - 1px);
+    font-style: italic;
+    letter-spacing: 0.08em;
+    color: rgba(226, 228, 240, 0.62);
+    text-shadow:
+        0 0 3px #000,
+        0 0 8px rgba(0, 0, 0, 0.9);
+    opacity: 0;
+    transition: opacity 1.2s ease;
+}
+.sg-hint.is-on {
+    opacity: 1;
+}
+
+/* A planet's name stays legible even when its planet is in shadow or the rest
+   of the system has stepped back. */
+.sg-planet-node .sg-tag {
+    text-shadow:
+        0 0 2px #000,
+        0 0 4px rgba(0, 0, 0, 0.95),
+        0 0 10px rgba(0, 0, 0, 0.9),
+        0 1px 14px rgba(0, 0, 0, 0.8);
+}
+.sg-overlay.is-dimmed .sg-planet-node.sg-dim:not(.is-related) {
+    opacity: 0.6;
+}
+.sg-moon-node .sg-tag {
+    font-weight: 500;
+    letter-spacing: 0.02em;
+}
+.sg-sun-node .sg-tag {
+    font-size: calc(var(--sg-font) + 1px);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--sg-label-strong);
+}
+.sg-moon-node.is-hover .sg-tag,
+.sg-moon-node:focus-visible .sg-tag {
+    color: var(--sg-label-strong);
+    font-weight: 700;
+}
+@media (min-width: 640px) {
+    .sg-moon-node.is-hover .sg-tag {
+        opacity: 0;
+    }
+}
+
+/* ── Preview card ── */
+.sg-card {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    width: 280px;
+    max-width: calc(100% - 24px);
+    box-sizing: border-box;
+    padding: 10px 14px 10px 10px;
+    border-radius: 12px;
+    background: var(--sg-card-bg);
+    border: 1px solid var(--sg-card-border);
+    box-shadow: var(--sg-card-shadow);
+    color: var(--sg-card-text);
+    backdrop-filter: blur(14px) saturate(1.3);
+    -webkit-backdrop-filter: blur(14px) saturate(1.3);
+    text-align: left;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+    will-change: transform;
+}
+.sg-card.is-visible {
+    opacity: 1;
+}
+.sg-card-thumb {
+    flex-shrink: 0;
+    width: 64px;
+    height: 64px;
+    border-radius: 8px;
+    overflow: hidden;
+    position: relative;
+}
+.sg-card-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+}
+.sg-card-thumb img.is-loaded {
+    opacity: 1;
+}
+.sg-card-body {
+    min-width: 0;
+}
+.sg-card-themes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    margin-bottom: 4px;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+.sg-card-theme {
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.sg-card-theme::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+.sg-card-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.sg-card-meta {
+    margin-top: 4px;
+    font-size: 11px;
+    color: var(--sg-card-muted);
+}
+.sg-card-cta {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+/* Phones: the card docks to the bottom of the stage and can be tapped. */
+@media (max-width: 639px) {
+    .sg-card {
+        top: auto;
+        bottom: 14px;
+        left: 12px;
+        right: 12px;
+        width: auto;
+        max-width: none;
+        transform: translateY(8px);
+        transition:
+            opacity 0.2s ease,
+            transform 0.25s ease;
+    }
+    .sg-card.is-visible {
+        transform: translateY(0);
+        pointer-events: auto;
+        cursor: pointer;
+    }
+}
+@media (hover: none) {
+    .sg-card.is-visible {
+        pointer-events: auto;
+        cursor: pointer;
+    }
+}
+
+/* ── "Whole system" button ── */
+.sg-back {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 13px;
+    border-radius: 999px;
+    border: 1px solid var(--sg-card-border);
+    background: var(--sg-button-bg);
+    color: var(--sg-card-text);
+    font: 600 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    opacity: 0;
+    transform: translateY(-6px);
+    pointer-events: none;
+    transition:
+        opacity 0.25s ease,
+        transform 0.25s ease,
+        border-color 0.2s ease;
+}
+.sg-back.is-visible {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+}
+.sg-back:hover,
+.sg-back:focus-visible {
+    border-color: var(--accent);
+    outline: none;
+}
+
+/* Screen-reader list of every post. */
+.sg-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sg-world,
+    .sg-corona,
+    .sg-sun-rays,
+    .sg-overlay {
+        animation: none;
+    }
+    .sg-sky,
+    .sg-body,
+    .sg-dim,
+    .sg-tag,
+    .sg-hint,
+    .sg-overlay .sg-node,
+    .sg-card,
+    .sg-back {
+        transition: none;
+    }
+}
+
+/* ── Planet post list: the focused planet's moons, newest first ─────────── */
+.sg-list {
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    z-index: 2;
+    width: min(720px, calc(100% - 28px));
+    box-sizing: border-box;
+    padding: 12px 14px 10px;
+    border-radius: 14px;
+    background: var(--sg-card-bg);
+    border: 1px solid var(--sg-card-border);
+    box-shadow: var(--sg-card-shadow);
+    color: var(--sg-card-text);
+    backdrop-filter: blur(14px) saturate(1.3);
+    -webkit-backdrop-filter: blur(14px) saturate(1.3);
+    text-align: left;
+    opacity: 0;
+    transform: translate(-50%, 10px);
+    pointer-events: none;
+    transition:
+        opacity 0.3s ease,
+        transform 0.35s ease;
+}
+.sg-list.is-visible {
+    opacity: 1;
+    transform: translate(-50%, 0);
+    pointer-events: auto;
+}
+.sg-list-heading {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    font: 700 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    margin: 0 2px 8px;
+}
+.sg-list-count {
+    color: var(--sg-card-muted);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+}
+.sg-list-empty {
+    margin: 2px 2px 4px;
+    font-size: 13px;
+    color: var(--sg-card-muted);
+}
+.sg-list-items {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+.sg-list-items li {
+    flex: 0 0 auto;
+}
+.sg-list-items a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 230px;
+    padding: 6px 10px 6px 6px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    color: var(--sg-card-text);
+    text-decoration: none;
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease;
+}
+.sg-list-items a:hover,
+.sg-list-items a:focus-visible {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: var(--sg-card-border);
+    outline: none;
+}
+.sg-list-thumb {
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    overflow: hidden;
+}
+.sg-list-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+.sg-list-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+.sg-list-title {
+    font: 600 13px/1.3 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.sg-list-date {
+    margin-top: 2px;
+    font-size: 11.5px;
+    color: var(--sg-card-muted);
+}
+@media (max-width: 639px) {
+    .sg-list-items a {
+        width: 200px;
+    }
+    /* Keep the tap preview card above the list. */
+    .sg-stage.has-list .sg-card {
+        bottom: 118px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .sg-list {
+        transition: none;
+    }
+}
