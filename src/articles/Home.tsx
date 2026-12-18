@@ -3,9 +3,9 @@ import LatestPosts from '../components/LatestPosts';
 
 const introData: ArticleProps = {
     route: '/',
-    title: 'Proof-Based Software Engineering',
+    title: 'Math ∩ Programming ∩ Science ∩ Culture',
     pics: ['profilepic.jpg'],
-    caption: 'Kenneth Jusino',
+    caption: 'Khoury College, Northeastern University, 2026',
     content: [
         <h2>
             👋🏽 <a href="/cv">I'm Kenneth</a>
